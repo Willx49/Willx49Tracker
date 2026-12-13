@@ -1,0 +1,1091 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>WillxTracker – LADXR</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --cell: 44px; --page: #101418; --hdr: #1b2030; --line: #333b4d; --txt: #ffffff; --btn: #2d3446; --btn-hover: #aa3333;
+          --on: #1f6b57; --nodesz: 28; --sec: #151a24; --h4: #9fb0d0; --btn-line: #555d73; --btn-txt: #dddddd; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--txt); font: 13px "Segoe UI", sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 4px 8px; justify-content: space-between; align-items: center; padding: 6px 10px; background: var(--hdr); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 50; }
+  button, select, input { background: var(--btn); color: var(--btn-txt); border: 1px solid var(--btn-line); border-radius: 4px; padding: 3px 8px; font: inherit; cursor: pointer; }
+  button:hover { background: var(--btn-hover); }
+  button.on { background: var(--on); border-color: #3fb391; }
+  .grp { display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+  #wrap { display: flex; align-items: flex-start; gap: 10px; padding: 0 10px 40px; }
+  #wrap > main, #wrap > #smap { flex: 1 1 0; min-width: 0; }
+  #wrap > #smap { position: sticky; top: 46px; margin-top: 8px; }
+  #wrap.dock-left { flex-direction: row-reverse; }
+  #wrap.dock-top, #wrap.dock-bottom { flex-direction: column; }
+  #wrap.dock-top > #smap { order: -1; }
+  #wrap.dock-top > #smap, #wrap.dock-bottom > #smap { position: static; width: 100%; flex: none; }
+  #wrap.dock-top > main, #wrap.dock-bottom > main { width: 100%; flex: none; }
+  main { padding: 8px 0 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; }
+  main > section { flex: 0 0 100%; min-width: 0; }
+  main > section.side { flex: 1 1 calc(50% - 5px); }
+  .sechandle { display: none; align-items: center; gap: 6px; margin: -2px -2px 6px; padding: 3px 8px; background: rgba(0,0,0,.55); border-radius: 6px; font: bold 12px "Segoe UI"; }
+  .sechandle .grip { flex: 1; cursor: grab; letter-spacing: 1px; }
+  .sechandle button { padding: 0 8px; }
+  body.unlocked .sechandle { display: flex; }
+  section { border: 1px solid var(--line); border-radius: 6px; padding: 6px; background: var(--sec); }
+  section h4 { margin: 0 0 4px; font-size: 11px; letter-spacing: 1px; color: var(--h4); }
+  .row { display: flex; flex-wrap: wrap; gap: 3px; align-items: flex-start; }
+  .cell { position: relative; width: var(--cell); height: var(--cell); cursor: pointer; user-select: none; }
+  .cell img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; pointer-events: none; }
+  #themepanel { display: none; position: fixed; z-index: 90; top: 44px; right: 8px; width: min(460px, calc(100vw - 16px)); max-height: calc(100vh - 56px); overflow: auto; background: #1d1d22; color: #eee; border: 2px solid #777; border-radius: 10px; padding: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.8); }
+  #themepanel.open { display: block; }
+  #themepanel h4 { margin: 0 0 6px; font-size: 13px; letter-spacing: .5px; color: #eee; }
+  #themepanel h4.sep { margin-top: 12px; border-top: 1px solid #555; padding-top: 8px; }
+  #themepanel .tabs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+  #themepanel .tabs button.sel { background: #2f7d5f; border-color: #8be0b8; font-weight: bold; }
+  #themepanel .note { opacity: .75; font-size: 12px; margin: 4px 0 8px; }
+  #themepanel .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 14px; }
+  #themepanel label.col { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  #themepanel input[type=color] { width: 40px; height: 24px; padding: 0; background: none; }
+  #themepanel .trow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+  #themepanel .custom-only { display: none; }
+  #themepanel.iscustom .custom-only { display: block; }
+  #themepanel.iscustom .preset-only { display: none; }
+  #themepanel .gomodes button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 70px; font-size: 11px; }
+  #themepanel .gomodes img { width: 36px; height: 36px; object-fit: contain; }
+  #gomode.on { background: radial-gradient(circle, rgba(255,40,40,.35), rgba(0,0,0,.28) 70%); animation: gobox 1.2s ease-in-out infinite; border-radius: 6px; }
+  #gomode.on.egg img { animation: gorainbow 1.6s linear infinite; }
+  #gomode img.gi { object-fit: contain; image-rendering: auto; }
+  @keyframes gorainbow { 0% { filter: hue-rotate(0deg) saturate(1.4) drop-shadow(0 0 4px #fff); } 100% { filter: hue-rotate(360deg) saturate(1.4) drop-shadow(0 0 4px #fff); } }
+  #gomode:not(.on) img { opacity: .55; filter: grayscale(.6); }
+  @keyframes gobox { 0%,100% { box-shadow: 0 0 4px 0 rgba(255,40,40,.5); } 50% { box-shadow: 0 0 14px 3px rgba(255,40,40,.95); } }
+  @keyframes gobox2 { 0%,100% { box-shadow: 0 0 4px 0 rgba(255,190,40,.5); } 50% { box-shadow: 0 0 12px 2px rgba(255,190,40,.9); } }
+  .cell img.dim { opacity: .4; filter: grayscale(1) brightness(.7); }
+  .cell.tun img.p { clip-path: inset(0 50% 0 0); }
+  .cell.tun img.s { clip-path: inset(0 0 0 50%); }
+  .cell.tun::after { content: ""; position: absolute; top: 8%; bottom: 8%; left: 50%; width: 1px; background: rgba(255,255,255,.25); }
+  .cell.off img.p { opacity: .4; filter: grayscale(1) brightness(.7); }
+  .cell .n { position: absolute; right: 0; bottom: 0; font: bold 13px/1 "Segoe UI"; text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000; pointer-events: none; }
+  .cell.full .n { color: #ffd34d; }
+  .cell:hover { outline: 1px solid #8aa; }
+  .dtable { display: grid; grid-template-columns: repeat(9, minmax(0, var(--cell))); justify-content: start; gap: 3px; align-items: center; }
+  .dtable .dn { font: bold 11px "Segoe UI"; color: #cfe; padding-right: 4px; white-space: nowrap; }
+  .dtable .cell { width: var(--cell); height: var(--cell); }
+  .dtable .ph { width: var(--cell); height: 4px; }
+  .small { --cell: calc(var(--cell) * .78); }
+  .opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 12px; }
+  .opts label { display: flex; justify-content: space-between; gap: 6px; align-items: center; }
+  .opts select { max-width: 130px; }
+  .hide { display: none !important; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 3px; margin-bottom: 4px; align-items: center; }
+  .tabs button.act { background: #3a4a78; border-color: #7f9cff; }
+  .legend { display: inline-flex; gap: 8px; align-items: center; font-size: 11px; color: #bbb; flex-wrap: wrap; }
+  .legend i.dn { color: #6fdc8c; font: bold 10px/9px "Segoe UI"; text-align: center; font-style: normal; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; border: 2px solid #000; vertical-align: -2px; margin-right: 2px; }
+  #mapwrap { overflow: auto; max-height: 78vh; border: 1px solid var(--line); background: #000; }
+  #mapbox { position: relative; line-height: 0; }
+  #mapimg { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+  .node { position: absolute; transform: translate(-50%, -50%); border-radius: 18%; border: 2px solid #000; cursor: pointer; display: flex; align-items: center; justify-content: center;
+          font: bold 11px/1 "Segoe UI"; color: #000; box-shadow: 0 0 0 1px rgba(255,255,255,.55); }
+  .node.l0 { background: #35d36b; } .node.l1 { background: #35d36b; } .node.l2 { background: #f1d23a; } .node.l3 { background: #ff9a2e; } .node.l4 { background: #ff4d4d; }
+  .node.out { background: #5d6c96; color: #fff; }
+  .node.done { background: #1b2a22; color: #6fdc8c; box-shadow: none; opacity: .85; }
+  .node.rup::after { content: "$"; position: absolute; top: -9px; right: -7px; font: bold 11px/1 sans-serif; color: #7dff7d; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; }
+  .ent { position: absolute; transform: translate(-50%, -50%); border: 2px solid #000; cursor: pointer; background: #ffffff; box-shadow: 0 0 0 1px #fff8; border-radius: 3px; z-index: 3; }
+  .ent.set { background: #4ea1ff; } .ent:hover { box-shadow: 0 0 0 2px #fff; z-index: 6; }
+  .node:hover { z-index: 5; box-shadow: 0 0 0 2px #fff; }
+  #pop { position: fixed; z-index: 100; background: #0d111a; border: 1px solid #7f9cff; border-radius: 6px; padding: 6px; min-width: 220px; max-width: 360px; box-shadow: 0 6px 20px #000c; }
+  #pop .it { display: flex; gap: 6px; align-items: center; padding: 3px 4px; cursor: pointer; border-radius: 4px; }
+  #pop .it:hover { background: #26304a; }
+  #pop .it .d { width: 12px; height: 12px; border-radius: 2px; border: 2px solid #000; flex: none; }
+  #pop .it.done span { text-decoration: line-through; opacity: .5; }
+  #pop h5 { margin: 0 0 4px; font-size: 11px; color: #9fb0d0; }
+  .info { font-size: 11px; color: #9aa6bf; }
+  #warn { color: #ffb86b; font-size: 12px; }
+  body.unlocked section { outline: 2px dashed rgba(255, 215, 120, .85); outline-offset: -4px; cursor: move; }
+  #g-trade { display: grid; grid-template-columns: repeat(auto-fill, var(--cell)); max-width: calc(var(--cell) * 7 + 18px); gap: 3px; justify-content: start; }
+  #g-dung { display: grid; grid-template-columns: repeat(auto-fill, var(--cell)); max-width: calc(var(--cell) * 8 + 21px); gap: 3px; justify-content: start; }
+  #g-trade .cell, #g-dung .cell { width: var(--cell); height: var(--cell); }
+  #g-keys .cell { width: 100%; height: auto; aspect-ratio: 1; }
+  #g-keys .kname { min-width: 0; font-size: clamp(6px, calc(var(--cell) * .2), 10px); }
+  body.unlocked section#smap { outline: none; cursor: auto; }
+  body.unlocked section.dragover { outline-color: #7dff7d; }
+  .kname { font: bold 9px/1.1 "Segoe UI"; letter-spacing: .3px; color: #fff; text-align: center; overflow: hidden; text-overflow: clip; white-space: nowrap; }
+  body.freeon main { display: block; position: relative; z-index: 3; }
+  body.freeon #wrap > #smap { z-index: 1; }   /* un onglet posé au-dessus de la carte reste visible, comme lâché */
+  body.freeon main > section.free { position: absolute; box-sizing: border-box; flex: none; margin: 0; }
+  body.freeon.unlocked main > section.free { resize: horizontal; overflow: auto; }
+  body.freeon .sechandle .grip { touch-action: none; }
+  #sdung { overflow-x: auto; }
+</style></head>
+<body>
+<div id="themepanel"></div>
+<header>
+  <span><button id="home" title="Revenir au choix du jeu" onclick="location.href='index.html'">◀ Autre tracker</button> <b>WillxTracker</b> · LADXR</span>
+  <span class="grp">
+    <button id="bset" title="Réglages du seed (logique, mélange…)">Réglages</button>
+    <button id="bkey" class="on" title="Afficher / masquer les clés de donjon">Key</button>
+    <button id="auto" title="Auto-tracking BizHawk : charge lua/ladxr_autotracker.lua dans BizHawk">Auto-tracking : OFF</button>
+    <button id="bmap" class="on" title="Afficher / masquer le Map-tracker">Map-tracker</button>
+    <span title="Roupies que tu possèdes (pour les magasins)">Roupies <input id="rup" type="number" min="0" max="9999" value="0" style="width:64px"></span>
+    <span class="grp" title="Taille des cases d'objets"><button id="zm">−</button><span id="zv">44px</span><button id="zp">+</button></span>
+    <span class="grp" title="Largeur des onglets par rapport à la carte (carte à droite ou à gauche)">Largeur <button id="wm">−</button><span id="wv">50%</span><button id="wp">+</button></span>
+    <button id="btheme" title="Thème et image du Go Mode">Thème</button>
+    <button id="block" title="Déverrouiller pour déplacer les onglets (glisse-les par leur titre)">🔒</button>
+    <button id="bfree" style="display:none" title="Mode libre : pose chaque onglet exactement où tu veux en le glissant par son titre. Éteint = rangement automatique (glisser pour échanger, ▲▼).">Libre</button>
+<button id="resetorder" style="display:none" title="Remettre les onglets dans l'ordre d'origine">Ordre initial</button>
+    <button id="reset" title="Tout remettre à zéro (objets et checks)">Reset</button>
+  </span>
+</header>
+<div id="wrap">
+<main>
+  <section id="sset" class="hide"><h4>RÉGLAGES DU SEED (comme dans le générateur LADXR)</h4><div class="opts" id="opts"></div><div id="warn"></div></section>
+  <section id="sitems"><h4>OBJETS</h4><div class="row" id="g-items"></div></section>
+  <section id="strade"><h4>TRADING SEQUENCE</h4><div class="row" id="g-trade"></div></section>
+  <section id="sdung"><h4>DONJONS</h4><div class="hide"><div id="goinfo"></div></div><div id="g-dung" style="margin-top:4px"></div></section>
+  <section id="skey"><h4>KEY — clés, clés de boss, becs, cartes</h4><div class="dtable" id="g-keys"></div></section>
+  <section id="sent" class="hide"><h4>ENTRÉES (mélange) — choisis où mène chaque entrée, ou clique sur un carré de la carte</h4><div class="info" id="entinfo"></div><div class="opts" id="entlist"></div></section>
+</main>
+  <section id="smap"><h4>MAP-TRACKER</h4>
+    <div class="tabs" id="tabs"></div>
+    <div class="tabs"><span class="legend"><span><i style="background:#35d36b"></i>en logique</span><span><i style="background:#f1d23a"></i>Hard</span><span><i style="background:#ff9a2e"></i>Glitched</span><span><i style="background:#ff4d4d"></i>Hell</span><span><i style="background:#5d6c96"></i>hors logique</span><span><i class="dn" style="background:#1b2a22">✓</i>fait</span></span>
+      <span class="grp" style="margin-left:auto"><button id="maplock" title="Verrouiller la taille et la place de la carte"></button> Place <select id="dock"><option value="right">À droite</option><option value="left">À gauche</option><option value="top">En haut</option><option value="bottom">En bas</option></select> Points <button id="np">−</button><button id="nm">+</button> Zoom <button id="mz">−</button><span id="mzv">100%</span><button id="mp">+</button> <label><input type="checkbox" id="showdone"> cacher les faits</label></span></div>
+    <div id="mapwrap"><div id="mapbox"><img id="mapimg" alt=""></div></div>
+    <div class="info" style="margin-top:4px">Clic sur un point = coche le check · clic sur un point groupé = liste. Survol = nom. Logique : <b>LADXR</b> (même moteur que Magpie).</div>
+  </section>
+</div>
+<div id="pop" class="hide"></div>
+<script src="ladx_meta.js"></script>
+<script src="ladx_ent.js"></script>
+<script src="ladx_logic.js"></script>
+<script>
+"use strict";
+const KEY = "willxtracker.ladxr.state";
+const IMG = n => `items/ladxr/${n}.png`;
+
+// ---------- Réglages (valeurs par défaut du générateur LADXR) ----------
+const SEL3 = [["", "Standard"], ["keysanity", "Keysanity"], ["removed", "Retiré"]];
+const SETTINGS = [
+  { k: "logic", t: "Logique", o: [["casual", "Casual"], ["", "Normal"], ["hard", "Hard"], ["glitched", "Glitched"], ["hell", "Hell"]], d: "" },
+  { k: "heartpiece", t: "Pièces de cœur mélangées", b: 1, d: true },
+  { k: "seashells", t: "Coquillages cachés mélangés", b: 1, d: true },
+  { k: "heartcontainers", t: "Conteneurs de cœur mélangés", b: 1, d: true },
+  { k: "instruments", t: "Instruments mélangés", b: 1, d: false },
+  { k: "tradequest", t: "Quête d'échange mélangée", b: 1, d: true },
+  { k: "witch", t: "Objet de la sorcière mélangé", b: 1, d: true },
+  { k: "rooster", t: "Coq (Rooster) ajouté", b: 1, d: true },
+  { k: "dungeon_keys", t: "Petites clés", o: SEL3, d: "" },
+  { k: "nightmare_keys", t: "Clés de boss", o: SEL3, d: "" },
+  { k: "dungeon_beaks", t: "Becs de pierre", o: SEL3, d: "" },
+  { k: "dungeon_maps", t: "Cartes / boussoles", o: SEL3.slice(0, 2), d: "" },
+  { k: "owlstatues", t: "Statues de hibou", o: [["", "Jamais"], ["dungeon", "Donjons"], ["overworld", "Extérieur"], ["both", "Les deux"]], d: "" },
+  { k: "entranceshuffle", t: "Mélange d'entrées", o: [["none", "Aucun"], ["simple", "Simple"], ["split", "Split"], ["mixed", "Mixed"], ["wild", "Wild"], ["chaos", "Chaos"], ["insane", "Insane"], ["madness", "Madness"]], d: "none" },
+  { k: "dungeonshuffle", t: "Mélange des donjons", b: 1, d: false },
+  { k: "shufflejunk", t: "Entrées sans objet mélangées", b: 1, d: false, show: s => s.entranceshuffle !== "none" },
+  { k: "shuffleannoying", t: "Entrées « agaçantes » mélangées", b: 1, d: false, show: s => s.entranceshuffle !== "none" },
+  { k: "shufflewater", t: "Entrées d'eau mélangées", b: 1, d: false, show: s => s.entranceshuffle !== "none" },
+  { k: "keyholesanity", t: "Keyhole sanity", b: 1, d: false },
+  { k: "shopsanity", t: "Shopsanity", o: [["", "Désactivé"], ["basic", "Basic"], ["important", "Important"]], d: "" },
+  { k: "goal", t: "Objectif", o: [["vanilla", "Vanilla (8)"], ["instruments", "X instruments"], ["open", "Œuf déjà ouvert"], ["seashells", "20 coquillages"]], d: "vanilla" },
+  { k: "goalcount", t: "Nombre d'instruments", o: [["7", "7"], ["6", "6"], ["5", "5"], ["4", "4"], ["3", "3"], ["2", "2"], ["1", "1"], ["0", "0"]], d: "4", show: s => s.goal === "instruments" },
+  { k: "overworld", t: "Monde", o: [["normal", "Normal"], ["nodungeons", "Sans donjons"]], d: "normal" },
+  { k: "hpmode", t: "Mode de vie", o: [["default", "Normal"], ["inverted", "Inversé"], ["1", "1 cœur"], ["low", "Max bas"], ["5hit", "5 coups"]], d: "default" },
+  { k: "hardmode", t: "Mode difficile", o: [["none", "Désactivé"], ["oracle", "Oracle"], ["hero", "Hero"], ["ohko", "One hit KO"]], d: "none" },
+  { k: "bowwow", t: "Good boy mode", o: [["normal", "Désactivé"], ["always", "Activé"], ["swordless", "Activé (sans épée)"]], d: "normal" },
+  { k: "steal", t: "Voler au magasin", o: [["default", "Normal"], ["always", "Toujours"], ["never", "Jamais"], ["ggs", "GGS"]], d: "default" },
+  { k: "superweapons", t: "Super armes", b: 1, d: false },
+];
+
+// ---------- État ----------
+let S = { inv: {}, checked: {}, opts: {}, rupees: 0, tab: "overworld", zoom: 1, cell: 44, dot: 52, showmap: true, showdone: false };
+try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+S.inv = S.inv || {}; S.checked = S.checked || {}; S.opts = S.opts || {};
+for (const s of SETTINGS) if (!(s.k in S.opts)) S.opts[s.k] = s.d;
+const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+const inv = id => S.inv[id] || 0;
+
+// ---------- Objets ----------
+const KEYMAX = { 0: 3, 1: 3, 2: 5, 3: 9, 4: 5, 5: 3, 6: 3, 7: 3, 8: 7 };
+const ITEMS = [
+  { id: "SWORD", max: 2 }, { id: "SHIELD", max: 2 }, { id: "TOADSTOOL", max: 1, sec: "TOADSTOOL_CHECKED", hl: 1 },
+  { id: "MAGIC_POWDER", max: 1, sec: "MAX_POWDER_UPGRADE" }, { id: "SHOVEL", max: 1 }, { id: "BOMB", max: 1, sec: "MAX_BOMBS_UPGRADE" },
+  { id: "BOW", max: 1, sec: "MAX_ARROWS_UPGRADE" }, { id: "FEATHER", max: 1 }, { id: "POWER_BRACELET", max: 2 },
+  { id: "PEGASUS_BOOTS", max: 1 }, { id: "FLIPPERS", max: 1 }, { id: "HOOKSHOT", max: 1 }, { id: "MAGIC_ROD", max: 1 }, { id: "BOOMERANG", max: 1 },
+  { id: "BLUE_TUNIC", max: 1, comp: "tunic" }, { id: "OCARINA", max: 1 }, { id: "SONG1", max: 1 }, { id: "SONG2", max: 1 }, { id: "SONG3", max: 1 },
+  { id: "BOWWOW", max: 1 }, { id: "ROOSTER", max: 1, rooster: 1 },
+  { id: "TAIL_KEY", max: 1, kh: "TAIL_CAVE_OPENED" }, { id: "ANGLER_KEY", max: 1, kh: "ANGLER_TUNNEL_OPENED" }, { id: "FACE_KEY", max: 1, kh: "FACE_SHRINE_OPENED" },
+  { id: "BIRD_KEY", max: 1, kh: "EAGLE_TOWER_OPENED" }, { id: "SLIME_KEY", max: 1, kh: "KEY_CAVERN_OPENED" }, { id: "GOLD_LEAF", max: 5, kh: "CASTLE_GATE_OPENED" }, { id: "SEASHELL", max: 26, img1: 1, count: 1 },
+];
+const TRADE = ["YOSHI_DOLL", "RIBBON", "DOG_FOOD", "BANANAS", "STICK", "HONEYCOMB", "PINEAPPLE", "HIBISCUS", "LETTER", "BROOM", "FISHING_HOOK", "NECKLACE", "SCALE", "MAGNIFYING_GLASS"]
+  .map(n => ({ id: "TRADING_ITEM_" + n, max: 1, sec: "TRADING_ITEM_" + n + "_CHECKED", hl: 1 }));
+
+function nameOf(id) { return id.replace(/^TRADING_ITEM_/, "").replace(/_/g, " ").toLowerCase().replace(/\b\w/g, c => c.toUpperCase()); }
+
+// Le lien objet "_CHECKED" ↔ check (échange) : cocher l'un coche l'autre
+const linkedByItem = {};
+for (const [id, m] of Object.entries(window.coordDict || {})) if (m.linkedItem) linkedByItem[m.linkedItem] = id;
+
+function setInv(id, v) {
+  S.inv[id] = v;
+  const chk = linkedByItem[id];
+  if (chk) S.checked[chk] = v > 0;
+}
+function addItem(it, d, secondary) {
+  const id = secondary ? it.sec : it.id, max = secondary ? 1 : it.max;
+  setInv(id, Math.max(0, Math.min(max, inv(id) + d)));
+  update(true);
+}
+
+function cellImages(it) {
+  const p = it.id;
+  const n = inv(p);
+  let main;
+  if (it.comp === "jump") {
+    const f = n > 0, r = S.opts.rooster && inv("ROOSTER") > 0;
+    main = (!f && !r) ? "NO_JUMP" : (!f && r) ? "ROOSTER" : (f && !r) ? "FEATHER" : "BOTH_JUMP";
+  } else if (it.comp === "tunic") {
+    const b = inv("BLUE_TUNIC") > 0, r = inv("RED_TUNIC") > 0;
+    main = b && r ? "BLUERED_TUNIC" : b ? "BLUE_TUNIC" : r ? "RED_TUNIC" : "GREEN_TUNIC";
+  } else if (/^INSTRUMENT\d$/.test(p)) main = "INSTCOLOR" + p.slice(10);
+  else main = `${p}_${Math.min(n, it.img1 ? 1 : 99)}`;
+  return main;
+}
+
+function mkCell(it) {
+  const el = document.createElement("div");
+  el.className = "cell";
+  el.dataset.id = it.id;
+  el.innerHTML = `<img class="p"><img class="s hide"><span class="n"></span>`;
+  const tip = nameOf(it.id) + (it.sec ? " | " + nameOf(it.sec.replace(/_CHECKED$/, "")) + (it.sec.endsWith("_CHECKED") ? " (fait)" : "") : "") +
+    (it.comp === "jump" ? " / Rooster (clic droit)" : "") + (it.comp === "tunic" ? " (clic gauche) / Tunique rouge (clic droit)" : "");
+  el.title = tip;
+  el.onclick = () => {
+    const n = inv(it.id);
+    if (it.max === 1) { setInv(it.id, n ? 0 : 1); update(true); }
+    else if (it.max <= 5) { setInv(it.id, n >= it.max ? 0 : n + 1); update(true); }
+    else addItem(it, 1, false);
+  };
+  el.oncontextmenu = e => {
+    e.preventDefault();
+    if (it.comp === "jump") { if (S.opts.rooster) { setInv("ROOSTER", inv("ROOSTER") ? 0 : 1); update(true); } else addItem(it, -1, false); return; }
+    if (it.comp === "tunic") { setInv("RED_TUNIC", inv("RED_TUNIC") ? 0 : 1); update(true); return; }
+    if (it.sec) { addItem(it, inv(it.sec) ? -1 : 1, true); return; }
+    addItem(it, -1, false);
+  };
+  if (/^INSTRUMENT\d$/.test(it.id)) {
+    // clic gauche : obtenu / pas obtenu ; clic droit : instrument requis (REQ)
+    el.onclick = () => { setInv(it.id, inv(it.id) ? 0 : 1); update(true); };
+  }
+  if (it.max > 1) el.addEventListener("wheel", e => {   // molette : + / − (feuilles d'or, coquillages, clés…)
+    e.preventDefault();
+    addItem(it, e.deltaY < 0 ? 1 : -1, false);
+  }, { passive: false });
+  if (it.comp === "tunic") { el.onclick = () => { setInv("BLUE_TUNIC", inv("BLUE_TUNIC") ? 0 : 1); update(true); }; }
+  return el;
+}
+function paintCell(el, it) {
+  const p = el.querySelector("img.p"), s = el.querySelector("img.s"), n = el.querySelector(".n");
+  if (it.comp === "tunic") {   // un seul carré : moitié gauche bleue (clic gauche), moitié droite rouge (clic droit)
+    const b = inv("BLUE_TUNIC") > 0, r = inv("RED_TUNIC") > 0;
+    el.classList.add("tun"); el.classList.remove("off");
+    const pb = IMG(`BLUE_TUNIC_${b ? 1 : 0}`), sr = IMG(`RED_TUNIC_${r ? 1 : 0}`);
+    if (p.getAttribute("src") !== pb) p.src = pb;
+    if (s.getAttribute("src") !== sr) s.src = sr;
+    s.classList.remove("hide"); p.classList.toggle("dim", !b); s.classList.toggle("dim", !r);
+    n.textContent = ""; return;
+  }
+  const want = IMG(cellImages(it));
+  if (p.getAttribute("src") !== want) p.src = want;
+  let owned = inv(it.id) > 0;
+  if (it.comp === "jump") owned = inv("FEATHER") > 0 || (S.opts.rooster && inv("ROOSTER") > 0);
+  if (it.comp === "tunic") owned = true;
+  if (it.sec) {
+    const sv = Math.min(inv(it.sec), 1);
+    const w = IMG(`${it.sec}_${sv}`);
+    s.classList.remove("hide");
+    if (s.getAttribute("src") !== w) s.src = w;
+    if (it.hl && inv(it.sec) > 0) owned = true;
+  } else if (it.kh && S.opts.keyholesanity) {
+    s.classList.remove("hide");
+    const w = IMG(`${it.kh}_${Math.min(inv(it.kh), 1)}`);
+    if (s.getAttribute("src") !== w) s.src = w;
+  } else s.classList.add("hide");
+  el.classList.toggle("off", !owned);
+  if (it.count) { n.textContent = inv(it.id) || ""; el.classList.toggle("full", inv(it.id) >= 20); } else n.textContent = "";
+}
+
+// Clic droit sur les clés de keyhole : marque l'ouverture
+function wireKeyhole(el, it) {
+  const old = el.oncontextmenu;
+  el.oncontextmenu = e => {
+    if (S.opts.keyholesanity && it.kh) { e.preventDefault(); setInv(it.kh, inv(it.kh) ? 0 : 1); update(true); return; }
+    old(e);
+  };
+}
+
+const cells = []; // {it, el}
+function buildItems() {
+  const gi = document.getElementById("g-items"), gt = document.getElementById("g-trade");
+  gi.innerHTML = ""; gt.innerHTML = ""; cells.length = 0;
+  for (const it of ITEMS) {
+    if (it.rooster && !S.opts.rooster) continue;
+    if (it.id === "BOWWOW" && false) continue;
+    const el = mkCell(it);
+    if (it.kh) wireKeyhole(el, it);
+    gi.appendChild(el); cells.push({ it, el });
+  }
+  const go = document.createElement("div"); go.className = "cell"; go.id = "gomode"; go.title = "Go Mode : clic gauche = suivant, clic droit = précédent (s'allume tout seul quand l'œuf est accessible)"; go.onclick = () => { S.gomode = ((S.gomode || 0) + 1) % 3; update(true); }; go.oncontextmenu = e => { e.preventDefault(); S.gomode = ((S.gomode || 0) + 2) % 3; update(true); }; gi.appendChild(go);   // Go Mode classique (œuf accessible ?)
+  document.getElementById("strade").classList.toggle("hide", !S.opts.tradequest);
+  if (S.opts.tradequest) for (const it of TRADE) { const el = mkCell(it); gt.appendChild(el); cells.push({ it, el }); }
+}
+
+// ---------- Donjons ----------
+const DNAMES = { 0: "D0 Color", 1: "D1 Tail", 2: "D2 Bottle", 3: "D3 Key", 4: "D4 Angler", 5: "D5 Catfish", 6: "D6 Face", 7: "D7 Eagle", 8: "D8 Turtle" };
+const KNAMES = { 1: "TAIL", 2: "BOTTLE", 3: "KEY", 4: "ANGLER", 5: "CATFISH", 6: "FACE", 7: "EAGLE", 8: "TURTLE", 0: "COLOR" };
+const DORDER = [1, 2, 3, 4, 5, 6, 7, 8, 0];
+const dcells = [];
+function buildDungeons() {
+  const g = document.getElementById("g-dung"); g.innerHTML = ""; dcells.length = 0;
+  const o = S.opts;
+  const showBeak = o.owlstatues === "both" || o.owlstatues === "dungeon" || o.dungeon_beaks === "keysanity";
+  const gk = document.getElementById("g-keys"); gk.innerHTML = "";
+  // Instruments : une seule rangée, sans noms
+  for (const d of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    const it = { id: "INSTRUMENT" + d, max: 1, sec: "REQ" + d };
+    const el = mkCell(it); g.appendChild(el); dcells.push({ it, el, d });
+  }
+  // une colonne par donjon (même ordre que les instruments, D0 à la fin), une rangée par type
+  const rows = [
+    showBeak && o.dungeon_beaks !== "removed" ? d => ({ id: "STONE_BEAK" + d, max: 1, img1: 1 }) : null,
+    o.dungeon_keys !== "removed" ? d => ({ id: "KEY" + d, max: KEYMAX[d], img1: 1, count: 1 }) : null,
+    o.nightmare_keys !== "removed" ? d => ({ id: "NIGHTMARE_KEY" + d, max: 1, img1: 1 }) : null,
+    o.dungeon_maps === "keysanity" ? d => ({ id: "MAP" + d, max: 1, img1: 1 }) : null,
+    o.dungeon_maps === "keysanity" ? d => ({ id: "COMPASS" + d, max: 1, img1: 1 }) : null,
+  ].filter(Boolean);
+  if (rows.length) for (const d of [1, 2, 3, 4, 5, 6, 7, 8, 0]) { const n = document.createElement("div"); n.className = "kname"; n.textContent = KNAMES[d]; gk.appendChild(n); }
+  for (const mk of rows) for (const d of [1, 2, 3, 4, 5, 6, 7, 8, 0]) {
+    const it = mk(d), el = mkCell(it);
+    gk.appendChild(el); dcells.push({ it, el, d });
+  }
+}
+
+// ---------- Logique ----------
+let LOGS = null, LOGKEY = "";
+const LV = ["casual", "normal", "hard", "glitched", "hell"];
+function buildOptions() {
+  const o = Object.assign({}, S.opts);
+  o.accessibility = "all"; o.race = false; o.nagmessages = true; o.multiworld = null; o.boomerang = "gift";
+  o.randomstartlocation = false;
+  o.boss = "default"; o.miniboss = "default"; o.enemies = "default"; o.itempool = ""; o.evilshop = ""; o.openmabe = false; o.ap_logic = false;
+  if (o.goal === "vanilla") { o.goalcount = "8"; }
+  else if (o.goal === "open") o.goalcount = "-1";
+  else if (o.goal === "seashells") o.goalcount = "8";
+  return o;
+}
+// ---------- Entrées ----------
+const EINFO = LADX.ENTRANCE_INFO, EDICT = window.entranceDict || {};
+function entrancePool() {
+  const o = S.opts, out = [];
+  const add = list => { for (const k of list) out.push(k); };
+  const conn = ["split", "mixed", "wild", "chaos", "insane", "madness"].includes(o.entranceshuffle);
+  let e = [];
+  if (o.dungeonshuffle && o.entranceshuffle === "none") e = Object.keys(EINFO).filter(k => EINFO[k].type === "dungeon");
+  if (o.entranceshuffle !== "none") {
+    const types = new Set(["single"]);
+    if (o.tradequest) types.add("trade");
+    if (o.shufflejunk) { types.add("dummy"); types.add("trade"); }
+    if (o.shuffleannoying) types.add("insanity");
+    if (o.shufflewater) types.add("water");
+    if (o.dungeonshuffle) types.add("dungeon");
+    if (["mixed", "wild", "chaos", "insane", "madness"].includes(o.entranceshuffle)) types.add("connector");
+    e = Object.keys(EINFO).filter(k => types.has(EINFO[k].type));
+    if (o.entranceshuffle === "split") e = e.concat(Object.keys(EINFO).filter(k => EINFO[k].type === "connector"));
+  }
+  add(e); add(e.map(k => k + ":inside"));
+  return out;
+}
+const decoupled = () => ["chaos", "insane", "madness"].includes(S.opts.entranceshuffle);
+const wildish = () => ["wild", "chaos", "insane", "madness"].includes(S.opts.entranceshuffle);
+S.ent = S.ent || {};
+function entMap() {
+  if (S.opts.entranceshuffle === "none" && !S.opts.dungeonshuffle) return null;
+  const pool = new Set(entrancePool()), m = {};
+  for (const k of pool) m[k] = (S.ent[k] && pool.has(S.ent[k])) ? S.ent[k] : "start_house:inside";
+  return m;
+}
+const entName = k => { const d = EDICT[k]; return d ? d.name + (k.endsWith(":inside") ? " (intérieur)" : "") : k; };
+function setEnt(e, t) {
+  const old = S.ent[e];
+  if (!decoupled() && old && S.ent[old] === e) delete S.ent[old];
+  if (!t) { delete S.ent[e]; }
+  else {
+    S.ent[e] = t;
+    if (!decoupled()) {
+      const back = S.ent[t];
+      if (back && back !== e && S.ent[back] === t) delete S.ent[back];
+      S.ent[t] = e;
+    }
+  }
+  full();
+}
+
+function rebuildLogic() {
+  const em = entMap();
+  const k = JSON.stringify([S.opts, em]);
+  if (k === LOGKEY && LOGS) return;
+  LOGKEY = k;
+  try { LOGS = LADX.buildLogics(buildOptions(), em); document.getElementById("warn").textContent = ""; }
+  catch (e) { LOGS = null; document.getElementById("warn").textContent = "Erreur de logique : " + e.message; console.error(e); }
+}
+
+// vanilla : checks dont l'objet n'est pas mélangé
+const VBY = {
+  heartpiece: ["0x000", "0x2A4", "0x044", "0x2AB", "0x2DF", "0x2E5", "0x078", "0x2E6", "0x1E8", "0x1F2", "0x2BA", "0x2B1"],
+  seashells: ["0x0A3", "0x0D2", "0x2B2", "0x1E3", "0x074", "0x0A5", "0x0A6", "0x08B", "0x0A4", "0x0B9", "0x0E9", "0x0F8", "0x0A8", "0x0DA", "0x0FF", "0x00C"],
+  heartcontainers: ["0x106", "0x12B", "0x15A", "0x166", "0x185", "0x1BC", "0x223", "0x234"],
+  instruments: ["0x102", "0x12A", "0x159", "0x162", "0x182", "0x1B5", "0x22C", "0x230"],
+  tradequest: ["0x2A0-Trade", "0x2A6-Trade", "0x2B2-Trade", "0x2FE-Trade", "0x07B-Trade", "0x087-Trade", "0x2D7-Trade", "0x019-Trade", "0x2D9-Trade", "0x2A8-Trade", "0x0CD-Trade", "0x2F5-Trade", "0x0C9-Trade", "0x297-Trade"],
+  witch: ["0x2A2", "0x050"],
+};
+function vanillaSet() {
+  const v = new Set();
+  for (const k of Object.keys(VBY)) if (!S.opts[k]) VBY[k].forEach(x => v.add(x));
+  if (!S.opts.instruments && S.opts.goal === "seashells") VBY.instruments.forEach(x => v.delete(x));
+  return v;
+}
+const NAME_OVERRIDE = { "0x0B1": "0x092", "0x0B2": "0x0F2" };
+
+// Liste des checks (id → méta + position), recalculée avec les réglages
+let CHECKS = {}; // id → {id,name,area,locs:[{map,x,y}],vanilla,owl,dun,rup}
+function buildChecks() {
+  CHECKS = {};
+  if (!LOGS) return;
+  const van = vanillaSet(), flags = { entranceshuffle: S.opts.entranceshuffle };
+  const ids = new Set();
+  for (const ii of LOGS[0].iteminfo_list) { const n = ii.nameId; if (n !== "None") ids.add(NAME_OVERRIDE[n] || n); }
+  for (const id of ids) {
+    const m = window.coordDict[id];
+    if (!m) continue;
+    const locs = (m.locations || []).filter(l => !l.condition || l.condition(flags, S.opts));
+    const isOwl = id.includes("Owl"), isOver = id.includes("0x0");
+    const vanOwl = isOwl && (S.opts.owlstatues === "" || (S.opts.owlstatues === "dungeon" && isOver) || (S.opts.owlstatues === "overworld" && !isOver));
+    const dm = locs.find(l => /^d\d$/.test(l.map));
+    CHECKS[id] = { id, name: m.vanillaName || id, area: m.vanillaArea || "", locs, vanilla: van.has(id) || vanOwl, owl: isOwl, rup: m.requiredRupees || 0,
+      dun: dm ? +dm.map.slice(1) : null, linked: m.linkedItem || null };
+  }
+}
+
+// Évalue chaque check : niveau de logique le plus facile (0..4) ou -1
+let LEVEL = {}, GO = 0;
+function evaluate() {
+  LEVEL = {}; GO = 0;
+  if (!LOGS) return;
+  const logicInv = Object.assign({}, S.inv);
+  logicInv.RUPEES = 9999;           // les magasins sont signalés à part (pastille $)
+  for (const k of Object.keys(logicInv)) if (!(logicInv[k] > 0)) delete logicInv[k];
+  LOGS.forEach(log => {
+    const lv = LV.indexOf(log.name);
+    const { ids } = LADX.accessibleChecks(log, logicInv);
+    for (const raw of ids) {
+      const id = NAME_OVERRIDE[raw] || raw;
+      if (!(id in LEVEL) || lv < LEVEL[id]) LEVEL[id] = lv;
+    }
+    if (ids.has("egg")) { if (log === LOGS[0]) GO = 2; else if (GO < 1) GO = 1; }
+  });
+}
+
+// ---------- Carte ----------
+const TABS = [["overworld", "Surface"], ["d1", "D1"], ["d2", "D2"], ["d3", "D3"], ["d4", "D4"], ["d5", "D5"], ["d6", "D6"], ["d7", "D7"], ["d8", "D8"], ["d0", "D0 Color"], ["underworld", "Intérieurs"]];
+const MAPFILE = m => IMG("map_" + m);
+let IMGSIZE = {};
+function nodeGroups(tab) {
+  const groups = new Map();
+  for (const c of Object.values(CHECKS)) {
+    if (c.vanilla) continue;
+    for (const l of c.locs) {
+      if (l.map !== tab) continue;
+      const key = l.x + "," + l.y;
+      if (!groups.has(key)) groups.set(key, { x: l.x, y: l.y, list: [] });
+      groups.get(key).list.push(c);
+    }
+  }
+  return [...groups.values()];
+}
+const isDone = c => !!S.checked[c.id];
+function levelOf(c) { return c.id in LEVEL ? LEVEL[c.id] : -1; }
+function groupStatus(g) {
+  const open = g.list.filter(c => !isDone(c));
+  if (!open.length) return { cls: "done", n: 0, rup: false };
+  const lv = open.map(levelOf).filter(x => x >= 0);
+  const best = lv.length ? Math.min(...lv) : -1;
+  const reach = open.filter(c => levelOf(c) === best);
+  const rup = best >= 0 && reach.every(c => c.rup && S.rupees < c.rup);
+  return { cls: best < 0 ? "out" : "l" + best, n: open.length, rup };
+}
+function paintMap() {
+  const box = document.getElementById("mapbox"), img = document.getElementById("mapimg");
+  const want = MAPFILE(S.tab);
+  if (img.getAttribute("src") !== want) img.src = want;
+  box.querySelectorAll(".node,.ent").forEach(n => n.remove());
+  const W = img.naturalWidth || 1, H = img.naturalHeight || 1;
+  if (!img.naturalWidth) { img.onload = paintMap; return; }
+  
+  box.style.width = (S.zoom * 100) + "%";
+  const sz = S.dot * (W < 2000 ? 0.5 : 1);
+  for (const g of nodeGroups(S.tab)) {
+    const st = groupStatus(g);
+    if (st.cls === "done" && S.hidedone) continue;
+    const el = document.createElement("div");
+    el.className = "node " + st.cls + (st.rup ? " rup" : "");
+    el.style.left = (g.x / W * 100) + "%"; el.style.top = (g.y / H * 100) + "%";
+    el.style.width = (sz / W * 100) + "%"; el.style.aspectRatio = "1";
+    el.style.fontSize = Math.max(8, sz * 0.4 * (box.clientWidth / W)) + "px";
+    if (st.n > 1) el.textContent = st.n;
+    else if (st.cls === "done") el.textContent = "✓";
+    el.title = g.list.map(c => (isDone(c) ? "✓ " : "") + c.name + (c.area ? " (" + c.area + ")" : "")).join("\n");
+    el.onclick = ev => {
+      ev.stopPropagation();
+      const open = g.list.filter(c => !isDone(c));
+      if (g.list.length === 1) toggleCheck(g.list[0].id);
+      else if (open.length === 1) toggleCheck(open[0].id);
+      else showPop(g, ev.clientX, ev.clientY);
+    };
+    el.oncontextmenu = ev => { ev.preventDefault(); showPop(g, ev.clientX, ev.clientY); };
+    box.appendChild(el);
+  }
+  // marqueurs d'entrées
+  if (S.opts.entranceshuffle !== "none" || S.opts.dungeonshuffle) {
+    const inside = S.tab === "underworld";
+    if (inside || S.tab === "overworld") for (const k of entrancePool()) {
+      if (k.endsWith(":inside") !== inside) continue;
+      const d = EDICT[k]; if (!d) continue;
+      const l = (d.locations || []).find(q => q.map === S.tab); if (!l) continue;
+      const el = document.createElement("div");
+      el.className = "ent" + (S.ent[k] ? " set" : "");
+      el.style.left = (l.x / W * 100) + "%"; el.style.top = (l.y / H * 100) + "%";
+      el.style.width = (sz * .6 / W * 100) + "%"; el.style.aspectRatio = "1";
+      el.title = entName(k) + (S.ent[k] ? " → " + entName(S.ent[k]) : " → ?");
+      el.onclick = ev => { ev.stopPropagation(); showEntPop(k, ev.clientX, ev.clientY); };
+      box.appendChild(el);
+    }
+  }
+}
+function entOptions(k, sel) {
+  const pool = entrancePool();
+  const inK = k.endsWith(":inside");
+  const targets = pool.filter(t => t !== k && (wildish() || t.endsWith(":inside") !== inK));
+  sel.innerHTML = '<option value="">? (inconnu)</option>' + targets.sort((a, b) => entName(a).localeCompare(entName(b)))
+    .map(t => `<option value="${t}">${entName(t)}</option>`).join("");
+  sel.value = S.ent[k] || "";
+}
+function showEntPop(k, x, y) {
+  const p = document.getElementById("pop");
+  p.innerHTML = `<h5>${entName(k)} mène à :</h5>`;
+  const sel = document.createElement("select"); sel.style.width = "100%";
+  entOptions(k, sel);
+  sel.onchange = () => { setEnt(k, sel.value); p.classList.add("hide"); };
+  p.appendChild(sel);
+  p.classList.remove("hide");
+  p.style.left = Math.min(x + 8, innerWidth - 380) + "px"; p.style.top = Math.min(y + 8, innerHeight - p.offsetHeight - 10) + "px";
+}
+function buildEntPanel() {
+  const on = S.opts.entranceshuffle !== "none" || S.opts.dungeonshuffle;
+  document.getElementById("sent").classList.toggle("hide", !on);
+  const g = document.getElementById("entlist"); g.innerHTML = "";
+  if (!on) return;
+  const keys = entrancePool().filter(k => decoupled() || !k.endsWith(":inside"));
+  const done = keys.filter(k => S.ent[k]).length;
+  document.getElementById("entinfo").textContent = `${done}/${keys.length} entrées reliées. Une entrée non reliée est traitée comme un cul-de-sac (comme dans Magpie). Le sens inverse est rempli tout seul${decoupled() ? " sauf en mode décorrélé" : ""}.`;
+  keys.sort((a, b) => entName(a).localeCompare(entName(b)));
+  for (const k of keys) {
+    const l = document.createElement("label"); l.textContent = entName(k) + " ";
+    const s = document.createElement("select"); entOptions(k, s); s.onchange = () => setEnt(k, s.value);
+    l.appendChild(s); g.appendChild(l);
+  }
+}
+function toggleCheck(id) {
+  const c = CHECKS[id]; if (!c) return;
+  const v = !S.checked[id];
+  S.checked[id] = v;
+  if (c.linked) S.inv[c.linked] = v ? 1 : 0;
+  update(true);
+}
+function showPop(g, x, y) {
+  const p = document.getElementById("pop");
+  const lvTxt = ["Casual", "Normal", "Hard", "Glitched", "Hell"];
+  p.innerHTML = `<h5>${g.list.length} checks ici</h5>`;
+  for (const c of g.list) {
+    const lv = levelOf(c);
+    const col = isDone(c) ? "#222" : lv < 0 ? "#46506a" : lv <= 1 ? "#35d36b" : lv === 2 ? "#f1d23a" : lv === 3 ? "#ff9a2e" : "#ff4d4d";
+    const it = document.createElement("div");
+    it.className = "it" + (isDone(c) ? " done" : "");
+    it.innerHTML = `<i class="d" style="background:${col}"></i><span>${c.name}${c.rup ? " ($" + c.rup + ")" : ""}</span>`;
+    it.title = lv < 0 ? "hors logique" : "logique : " + lvTxt[lv];
+    it.onclick = e => { e.stopPropagation(); toggleCheck(c.id); const gg = nodeGroups(S.tab).find(q => q.x === g.x && q.y === g.y); if (gg) showPop(gg, x, y); else p.classList.add("hide"); };
+    p.appendChild(it);
+  }
+  p.classList.remove("hide");
+  p.style.left = Math.min(x + 8, innerWidth - 380) + "px"; p.style.top = Math.min(y + 8, innerHeight - p.offsetHeight - 10) + "px";
+}
+document.addEventListener("click", e => { if (!e.target.closest("#pop")) document.getElementById("pop").classList.add("hide"); });
+
+function buildTabs() {
+  const t = document.getElementById("tabs"); t.innerHTML = "";
+  for (const [id, label] of TABS) {
+    const open = Object.values(CHECKS).filter(c => !c.vanilla && !isDone(c) && c.locs.some(l => l.map === id));
+    const ready = open.filter(c => levelOf(c) >= 0).length;
+    const b = document.createElement("button");
+    b.className = id === S.tab ? "act" : "";
+    b.textContent = label + (open.length ? ` (${ready}/${open.length})` : "");
+    b.title = "accessibles / restants";
+    b.onclick = () => { S.tab = id; save(); update(false); };
+    t.appendChild(b);
+  }
+}
+
+// ---------- Réglages UI ----------
+function buildOpts() {
+  const g = document.getElementById("opts"); g.innerHTML = "";
+  for (const s of SETTINGS) {
+    if (s.show && !s.show(S.opts)) continue;
+    const l = document.createElement("label"); l.textContent = s.t + " ";
+    let c;
+    if (s.b) { c = document.createElement("input"); c.type = "checkbox"; c.checked = !!S.opts[s.k]; c.onchange = () => { S.opts[s.k] = c.checked; optChanged(s.k); }; }
+    else {
+      c = document.createElement("select");
+      for (const [v, t] of s.o) { const o = document.createElement("option"); o.value = v; o.textContent = t; c.appendChild(o); }
+      c.value = S.opts[s.k]; c.onchange = () => { S.opts[s.k] = c.value; optChanged(s.k); };
+    }
+    l.appendChild(c); g.appendChild(l);
+  }
+}
+function optChanged(k) {
+  if (k === "goal" || k === "entranceshuffle") buildOpts();
+  full();
+}
+
+// ---------- Mise à jour ----------
+function paintAll() {
+  for (const { it, el } of cells) paintCell(el, it);
+  // compteur restant par donjon
+  const remain = {};
+  for (const c of Object.values(CHECKS)) if (!c.vanilla && c.dun !== null && !isDone(c)) remain[c.dun] = (remain[c.dun] || 0) + 1;
+  for (const { it, el, d } of dcells) {
+    if (it.ro) {
+      const n = remain[d] || 0;
+      const p = el.querySelector("img.p"), nn = el.querySelector(".n");
+      p.src = IMG(`ITEM${d}_${n ? 1 : 0}`); el.querySelector("img.s").classList.add("hide");
+      nn.textContent = n || ""; el.classList.toggle("off", !n);
+    } else paintCell(el, it);
+  }
+  const go = document.getElementById("gomode");
+  const GM = S.gomode || GO;   // état choisi à la main, sinon celui de la logique
+  const gsrc = goChoice === "egg" ? IMG("GO_MODE_" + GM) : goChoice === "custom" ? goCustom() : goChoice;
+  go.classList.toggle("egg", goChoice === "egg");
+  if (go.dataset.src !== gsrc) { go.dataset.src = gsrc; go.innerHTML = `<img class="gi" src="${gsrc}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain">`; }
+  go.classList.toggle("on", GM > 0);
+  document.getElementById("goinfo").textContent = GO === 2 ? "Go mode !" : GO === 1 ? "Go mode (logique plus dure)" : "";
+}
+function update(doSave) {
+  evaluate();
+  buildTabs();
+  paintAll();
+  paintMap();
+  if (doSave) save();
+}
+function full() {
+  rebuildLogic();
+  buildChecks();
+  buildItems(); buildDungeons(); buildEntPanel();
+  save();
+  update(false);
+}
+
+// ---------- Contrôles ----------
+const $ = id => document.getElementById(id);
+$("bset").onclick = () => { $("sset").classList.toggle("hide"); $("bset").classList.toggle("on"); };
+$("bmap").onclick = () => { S.showmap = !S.showmap; $("smap").classList.toggle("hide", !S.showmap); $("bmap").classList.toggle("on", S.showmap); save(); };
+$("bkey").onclick = () => { S.showkey = S.showkey === false; $("skey").classList.toggle("hide", S.showkey === false); $("bkey").classList.toggle("on", S.showkey !== false); save(); };
+$("skey").classList.toggle("hide", S.showkey === false); $("bkey").classList.toggle("on", S.showkey !== false);
+
+// ---------- Thème + image du Go Mode (comme les autres trackers) ----------
+const hex2rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const rgb2hex = c => "#" + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+const darken = (h, f) => rgb2hex(hex2rgb(h).map(v => v * f));
+const mixHex = (a, b, t) => { const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x.map((v, i) => v + (y[i] - v) * t)); };
+const THEME_FIELDS = [["page", "Fond de page"], ["hdr", "En-tête"], ["btn", "Boutons"], ["txt", "Texte"], ["border", "Bordures"], ["sec", "Onglets"]];
+const PRESETS = {
+  base: { name: "Base", page: "#101418", hdr: "#1b2030", btn: "#2d3446", txt: "#ffffff", border: "#333b4d", sec: "#151a24", h4: "#9fb0d0", btnTxt: "#dddddd", btnLine: "#555d73", btnHover: "#aa3333" },
+  remake: { name: "Remake", page: "#140a05", hdr: "#4a2812", btn: "#5a3416", txt: "#f6e3b4", border: "#c9973a", sec: "#2a1a0e", h4: "#f6d58a", btnTxt: "#f3dfb2", btnLine: "#c9973a", btnHover: "#8e2b1e" },
+};
+const CUSTOM_IDS = ["c1", "c2", "c3"], THEME_PREF = "willxtracker.ladxr.theme", CUSTOM_PREF = "willxtracker.ladxr.customs";
+const pickColors = t => { const o = {}; THEME_FIELDS.forEach(([k]) => o[k] = t[k]); return o; };
+let customs = {}; try { customs = JSON.parse(localStorage.getItem(CUSTOM_PREF)) || {}; } catch { customs = {}; }
+CUSTOM_IDS.forEach(id => { customs[id] = { ...pickColors(PRESETS.base), ...(customs[id] || {}) }; });
+let activeTheme = localStorage.getItem(THEME_PREF) || "base";
+const themeData = id => PRESETS[id] || customs[id] || PRESETS.base;
+function paintTheme(t) {
+  const set = (k, v) => document.documentElement.style.setProperty(k, v);
+  set("--page", t.page); set("--hdr", t.hdr); set("--btn", t.btn); set("--txt", t.txt); set("--line", t.border); set("--sec", t.sec);
+  set("--h4", t.h4 || mixHex(t.txt, t.sec, .35)); set("--btn-txt", t.btnTxt || t.txt);
+  set("--btn-line", t.btnLine || mixHex(t.btn, "#ffffff", .3)); set("--btn-hover", t.btnHover || mixHex(t.btn, "#ffffff", .25));
+}
+const GOMODES = [["Œuf LADX", "egg"], ["Classique", "items/Go_Mode.gif"]];
+const GO_PREF = "willxtracker.ladxr.gomode", GO_CUSTOM = "willxtracker.ladxr.gomodeimg";
+const goCustom = () => localStorage.getItem(GO_CUSTOM);
+let goChoice = localStorage.getItem(GO_PREF) || "egg";
+function applyGomode(choice) {
+  goChoice = (GOMODES.some(([, f]) => f === choice) || (choice === "custom" && goCustom())) ? choice : "egg";
+  localStorage.setItem(GO_PREF, goChoice);
+  paintAll();
+}
+function gomodeHtml() {
+  const list = [...GOMODES, ...(goCustom() ? [["Mon image", "custom"]] : [])];
+  const src = f => f === "custom" ? goCustom() : f === "egg" ? IMG("GO_MODE_2") : f;
+  return `<h4 class="sep">Go Mode</h4><div class="tabs gomodes">${list.map(([n, f]) =>
+    `<button data-go="${f}" class="${f === goChoice ? "sel" : ""}"><img src="${src(f)}" alt="">${n}</button>`).join("")}</div>
+    <div class="trow">Importer mon image : <input type="file" accept="image/*" data-gofile></div>`;
+}
+function importGomode(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    const store = url => { try { localStorage.setItem(GO_CUSTOM, url); } catch { alert("Image trop lourde : choisis-en une plus petite."); return; } applyGomode("custom"); renderPanel(); };
+    if (file.type === "image/gif") return store(reader.result);
+    const im = new Image();
+    im.onload = () => {
+      const s = Math.min(1, 128 / Math.max(im.width, im.height)), c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s));
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); store(c.toDataURL("image/png"));
+    };
+    im.onerror = () => alert("Ce fichier n'est pas une image lisible.");
+    im.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+const panel = document.getElementById("themepanel");
+function renderPanel() {
+  const isCustom = CUSTOM_IDS.includes(activeTheme), t = themeData(activeTheme);
+  panel.className = "open" + (isCustom ? " iscustom" : "");
+  const tabs = [["base", "Base"], ["remake", "Remake"], ...CUSTOM_IDS.map((id, i) => [id, "Custom " + (i + 1)])];
+  panel.innerHTML = `<h4>Thème</h4>
+    <div class="tabs">${tabs.map(([id, n]) => `<button data-t="${id}" class="${id === activeTheme ? "sel" : ""}">${n}</button>`).join("")}</div>
+    <div class="note preset-only">Thème prédéfini : choisis un « Custom » pour changer les couleurs toi-même.</div>
+    <div class="custom-only"><div class="cols">${THEME_FIELDS.map(([k, n]) => `<label class="col">${n}<input type="color" data-k="${k}" value="${t[k]}"></label>`).join("")}</div>
+      <div class="trow"><span style="opacity:.7">Partir de :</span><button data-copy="base">Base</button><button data-copy="remake">Remake</button></div>
+      <div class="note">Les changements s'appliquent tout de suite et sont enregistrés automatiquement.</div></div>
+    ${gomodeHtml()}
+    <div class="trow"><button data-close>Fermer</button></div>`;
+}
+function selectTheme(id) { activeTheme = id; localStorage.setItem(THEME_PREF, id); paintTheme(themeData(id)); if (panel.classList.contains("open")) renderPanel(); }
+panel.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.go) { applyGomode(b.dataset.go); renderPanel(); }
+  else if (b.dataset.t) selectTheme(b.dataset.t);
+  else if (b.dataset.close !== undefined) panel.className = "";
+  else if (b.dataset.copy && CUSTOM_IDS.includes(activeTheme)) {
+    customs[activeTheme] = pickColors(PRESETS[b.dataset.copy]); localStorage.setItem(CUSTOM_PREF, JSON.stringify(customs));
+    paintTheme(customs[activeTheme]); renderPanel();
+  }
+});
+panel.addEventListener("input", e => {
+  if (e.target.hasAttribute("data-gofile")) { if (e.target.files[0]) importGomode(e.target.files[0]); return; }
+  if (!CUSTOM_IDS.includes(activeTheme) || !e.target.dataset.k) return;
+  customs[activeTheme][e.target.dataset.k] = e.target.value; localStorage.setItem(CUSTOM_PREF, JSON.stringify(customs)); paintTheme(customs[activeTheme]);
+});
+paintTheme(themeData(activeTheme));
+document.getElementById("btheme").onclick = () => { if (panel.classList.contains("open")) panel.className = ""; else renderPanel(); };
+
+// ---------- Auto-tracking BizHawk (lua/ladxr_autotracker.lua -> /ladxr) ----------
+// Adresses : LADXR (assembler.const + patches/bank3e.asm/chest.asm). La mémoire lue va de 0xD800 à 0xDE0F.
+const AUTO = (() => {
+  const BASE = 0xD800;
+  const INV = { 0x02: "BOMB", 0x05: "BOW", 0x06: "HOOKSHOT", 0x07: "MAGIC_ROD", 0x08: "PEGASUS_BOOTS", 0x09: "OCARINA", 0x0A: "FEATHER",
+    0x0B: "SHOVEL", 0x0C: "MAGIC_POWDER", 0x0D: "BOOMERANG", 0x0E: "TOADSTOOL", 0x0F: "ROOSTER" };
+  const TRADE_IDS = TRADE.map(t => t.id);
+  function feed(hex) {
+    const m = new Uint8Array(hex.length / 2);
+    for (let i = 0; i < m.length; i++) m[i] = parseInt(hex.substr(i * 2, 2), 16);
+    const R = a => m[a - BASE] || 0;
+    if (R(0xDB95) < 7) return false;                       // titre / menus : la mémoire n'est pas encore celle de la partie
+    let changed = false;
+    const up = (id, v) => { if ((S.inv[id] || 0) !== v) { setInv(id, v); changed = true; } };
+    const more = (id, v) => { if (v > (S.inv[id] || 0)) up(id, v); };   // ne retire jamais un objet déjà noté
+    for (let a = 0xDB00; a <= 0xDB0B; a++) { const id = INV[R(a)]; if (id) more(id, 1); }
+    more("SWORD", Math.min(2, R(0xDB4E))); more("SHIELD", Math.min(2, R(0xDB44))); more("POWER_BRACELET", Math.min(2, R(0xDB43)));
+    if (R(0xDB3E)) more("FLIPPERS", 1);
+    if (R(0xDB56)) more("BOWWOW", 1);
+    if (R(0xDB76) >= 0x40) more("MAX_POWDER_UPGRADE", 1);
+    if (R(0xDB77) >= 0x60) more("MAX_BOMBS_UPGRADE", 1);
+    if (R(0xDB78) >= 0x60) more("MAX_ARROWS_UPGRADE", 1);
+    const tun = R(0xDB6D); if (tun & 1) more("RED_TUNIC", 1); if (tun & 2) more("BLUE_TUNIC", 1);
+    const song = R(0xDB49); if (song & 4) more("SONG1", 1); if (song & 2) more("SONG2", 1); if (song & 1) more("SONG3", 1);
+    const sh = R(0xDB41); up("SEASHELL", Math.min(26, (sh >> 4) * 10 + (sh & 15)));
+    up("GOLD_LEAF", Math.min(5, R(0xDB42)));
+    ["TAIL_KEY", "ANGLER_KEY", "FACE_KEY", "BIRD_KEY", "SLIME_KEY"].forEach((k, i) => { if (R(0xDB11 + i)) more(k, 1); });
+    TRADE_IDS.forEach((id, i) => { const b = i < 8 ? R(0xDB40) >> i : R(0xDB7F) >> (i - 8); if (b & 1) more(id, 1); });
+    for (let n = 1; n <= 8; n++) if (R(0xDB65 + n - 1) & 2) more("INSTRUMENT" + n, 1);
+    // objets de donjon : donjon 1-8 à 0xDB16 + 5 octets chacun ; donjon 0 (couleur) à 0xDDDA
+    for (let d = 0; d <= 8; d++) {
+      const base = d === 0 ? 0xDDDA : 0xDB16 + (d - 1) * 5;
+      if (R(base)) more("MAP" + d, 1);
+      if (R(base + 1)) more("COMPASS" + d, 1);
+      if (R(base + 2)) more("STONE_BEAK" + d, 1);
+      if (R(base + 3)) more("NIGHTMARE_KEY" + d, 1);
+      up("KEY" + d, Math.min(KEYMAX[d], R(base + 4)));
+    }
+    // checks : drapeau « fait » (0x10) de la salle : 0xD800 + numéro de salle (0x000 monde, 0x1xx / 0x2xx donjons et intérieurs)
+    for (const id of Object.keys(CHECKS)) {
+      const mm = /^0x([0-9A-Fa-f]{3})$/.exec(id); if (!mm) continue;
+      if ((R(BASE + parseInt(mm[1], 16)) & 0x10) && !S.checked[id]) { S.checked[id] = true; changed = true; }
+    }
+    return changed;
+  }
+  return { feed };
+})();
+(function () {
+  const btn = document.getElementById("auto"), KEYA = "willxtracker.ladxr.auto";
+  let on = false, timer = null, busy = false;
+  const status = (text, level) => { btn.textContent = text; btn.classList.toggle("on", level === "ok"); btn.style.background = level === "wait" ? "#8a6a1c" : level === "err" ? "#7a2a2a" : ""; };
+  async function tick() {
+    if (busy) return; busy = true;
+    try {
+      const s = await (await fetch("/ladxr", { cache: "no-store" })).json();
+      if (!on) return;
+      if (s.fresh && s.ram) { if (AUTO.feed(s.ram)) update(true); status("Auto-tracking : ON · jeu connecté", "ok"); }
+      else status("Auto-tracking : ON · lance BizHawk + lua/ladxr_autotracker.lua", "wait");
+    } catch { if (on) status("Auto-tracking : ON · WillxTracker.exe requis", "err"); }
+    finally { busy = false; }
+  }
+  function toggle(v) {
+    on = v; localStorage.setItem(KEYA, on ? "1" : "0"); clearInterval(timer);
+    if (on) { status("Auto-tracking : ON · connexion…", "wait"); tick(); timer = setInterval(tick, 1000); } else status("Auto-tracking : OFF", "off");
+  }
+  btn.onclick = () => toggle(!on);
+  toggle(localStorage.getItem(KEYA) === "1");
+})();
+
+$("rup").onchange = () => { S.rupees = Math.max(0, +$("rup").value || 0); update(true); };
+function setCell(v) { S.cell = Math.max(24, Math.min(90, v)); document.documentElement.style.setProperty("--cell", S.cell + "px"); $("zv").textContent = S.cell + "px"; save(); }
+$("zm").onclick = () => setCell(S.cell - 4); $("zp").onclick = () => setCell(S.cell + 4);
+function setZoom(v) { S.zoom = Math.max(.4, Math.min(3, v)); $("mzv").textContent = Math.round(S.zoom * 100) + "%"; save(); paintMap(); }
+$("mz").onclick = () => setZoom(S.zoom - .15); $("mp").onclick = () => setZoom(S.zoom + .15);
+$("np").onclick = () => { S.dot = Math.max(10, S.dot - 4); save(); paintMap(); };
+$("nm").onclick = () => { S.dot = Math.min(80, S.dot + 4); save(); paintMap(); };
+$("showdone").onchange = () => { S.hidedone = $("showdone").checked; save(); paintMap(); };
+$("reset").onclick = () => {
+  if (!confirm("Tout remettre à zéro (objets et checks cochés) ? Les réglages du seed sont gardés.")) return;
+  S.inv = {}; S.checked = {}; S.ent = {}; full();
+};
+
+// ---------- Onglets déplaçables ----------
+const SEC_IDS = ["sset", "sitems", "strade", "sdung", "skey", "sent"];
+function applyOrder() {
+  const main = document.querySelector("main");
+  const ord = (S.order || []).filter(i => SEC_IDS.includes(i));
+  for (const i of SEC_IDS) if (!ord.includes(i)) { const k = ord.indexOf("sitems"); ord.splice(k >= 0 ? k + 1 : ord.length, 0, i); }
+  for (const i of ord) main.appendChild(document.getElementById(i));
+}
+let dragId = null;
+for (const id of SEC_IDS) {
+  const el = document.getElementById(id);
+  el.addEventListener("dragstart", e => { dragId = id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", id); });
+  el.addEventListener("dragover", e => { if (dragId && dragId !== id) { e.preventDefault(); el.classList.add("dragover"); } });
+  el.addEventListener("dragleave", () => el.classList.remove("dragover"));
+  el.addEventListener("drop", e => {
+    e.preventDefault(); el.classList.remove("dragover");
+    if (!dragId || dragId === id) return;
+    const main = document.querySelector("main"), a = document.getElementById(dragId);
+    const before = a.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING;
+    main.insertBefore(a, before ? el.nextSibling : el);
+    S.order = [...main.children].map(c => c.id).filter(i => SEC_IDS.includes(i)); save(); dragId = null;
+  });
+  el.addEventListener("dragend", () => { dragId = null; });
+}
+function setLock(unlocked) {
+  document.body.classList.toggle("unlocked", unlocked);
+  $("block").textContent = unlocked ? "🔓 Déplacer" : "🔒";
+  $("resetorder").style.display = unlocked ? "" : "none";
+  $("bfree").style.display = unlocked ? "" : "none";
+  $("block").classList.toggle("on", unlocked);
+  for (const id of SEC_IDS) document.getElementById(id).draggable = unlocked && !S.free;
+}
+$("resetorder").onclick = () => {
+  S.order = null; S.sides = []; S.tz = {}; S.pos = {}; S.free = false;
+  for (const id of SEC_IDS) { const s = document.getElementById(id); s.style.zoom = 1; s.querySelector(".zv").textContent = "100%"; }
+  applyOrder(); applySides(); freeLayout(); save();
+};
+$("block").onclick = () => setLock(!document.body.classList.contains("unlocked"));
+const SEC_NAMES = { sset: "RÉGLAGES", sitems: "OBJETS", strade: "TRADING SEQUENCE", sdung: "DONJONS", skey: "KEY", sent: "ENTRÉES" };
+S.sides = S.sides || [];
+function applySides() { for (const id of SEC_IDS) document.getElementById(id).classList.toggle("side", S.sides.includes(id)); }
+function setZ0(id, sec, zv) { const v = (S.tz || {})[id] || 100; sec.style.zoom = v / 100; zv.textContent = v + "%"; }
+function stepSec(id, dir) {
+  const main = document.querySelector("main"), el = document.getElementById(id);
+  let o = el;
+  do { o = dir < 0 ? o.previousElementSibling : o.nextElementSibling; } while (o && o.classList.contains("hide"));
+  if (!o) return;
+  if (S.free && S.pos && S.pos[id] && S.pos[o.id]) {   // placement libre : les deux onglets échangent leur place
+    [S.pos[id], S.pos[o.id]] = [S.pos[o.id], S.pos[id]];
+    for (const k of [id, o.id]) document.getElementById(k).style.zIndex = "";
+  }
+  if (dir < 0) main.insertBefore(el, o); else main.insertBefore(el, o.nextSibling);
+  S.order = [...main.children].map(c => c.id).filter(i => SEC_IDS.includes(i)); save();
+  if (S.free) freeLayout();
+}
+for (const id of SEC_IDS) {
+  const sec = document.getElementById(id), bar = document.createElement("div");
+  bar.className = "sechandle";
+  bar.innerHTML = `<span class="grip" title="Glisser pour déplacer cet onglet">⠿ ${SEC_NAMES[id]}</span><button class="zmn" title="Zoom − de cet onglet">−</button><span class="zv">100%</span><button class="zpl" title="Zoom + de cet onglet">+</button><button class="up" title="Monter / aller à gauche">▲</button><button class="dn2" title="Descendre / aller à droite">▼</button><button class="sd" title="Côte à côte (2 par rangée) / pleine largeur">◫</button>`;
+  sec.insertBefore(bar, sec.firstChild);
+  const zv = bar.querySelector(".zv");
+  const setZ = v => { S.tz = S.tz || {}; v = Math.max(40, Math.min(250, v)); S.tz[id] = v; sec.style.zoom = v / 100; zv.textContent = v + "%"; save(); freeLayout(); };
+  setZ0(id, sec, zv);
+  bar.querySelector(".zmn").onclick = () => setZ(((S.tz || {})[id] || 100) - 10);
+  bar.querySelector(".zpl").onclick = () => setZ(((S.tz || {})[id] || 100) + 10);
+  bar.querySelector(".up").onclick = () => stepSec(id, -1);
+  bar.querySelector(".dn2").onclick = () => stepSec(id, 1);
+  bar.querySelector(".sd").onclick = () => { S.sides = S.sides.includes(id) ? S.sides.filter(x => x !== id) : [...S.sides, id]; applySides(); save(); };
+}
+applySides();
+applyOrder(); setLock(false);
+
+// ---------- Placement libre : chaque onglet se pose n'importe où avec la souris ----------
+let zTop = 5, dragging = false;
+function freeLayout() {
+  if (dragging) return;
+  S.tz = S.tz || {};
+  const main = document.querySelector("main"), on = !!S.free;
+  document.body.classList.toggle("freeon", on);
+  $("bfree").classList.toggle("on", on);
+  for (const id of SEC_IDS) $(id).draggable = document.body.classList.contains("unlocked") && !on;
+  if (!on) {
+    for (const id of SEC_IDS) { const e = $(id); e.classList.remove("free"); e.style.left = e.style.top = e.style.width = e.style.zIndex = ""; }
+    main.style.minHeight = ""; return;
+  }
+  S.pos = S.pos || {}; S.tz = S.tz || {};
+  const vis = SEC_IDS.filter(id => !$(id).classList.contains("hide"));
+  const zf = id => (S.tz[id] || 100) / 100;
+  const put = id => {
+    const e = $(id), p = S.pos[id], z = zf(id);
+    e.classList.add("free");
+    e.style.left = (p.x / z) + "px"; e.style.top = (p.y / z) + "px";
+    e.style.width = p.w ? p.w + "px" : "";
+  };
+  const bottom = () => vis.reduce((m, id) => S.pos[id] ? Math.max(m, S.pos[id].y + $(id).getBoundingClientRect().height) : m, 0);
+  vis.filter(id => S.pos[id]).forEach(put);
+  for (const id of vis.filter(id => !S.pos[id])) {   // onglet réaffiché sans position : en dessous des autres
+    S.pos[id] = { x: 0, y: bottom() + 10, w: 0 }; put(id);
+  }
+  for (let pass = 0; pass < 2; pass++) for (const id of vis) settle(id);   // aucun onglet ne chevauche un autre
+  save();
+  main.style.minHeight = (bottom() + 12) + "px";
+}
+// ----- anti-chevauchement -----
+const secSize = id => { const b = $(id).getBoundingClientRect(); return { w: b.width, h: b.height }; };
+const secRect = (id, x = S.pos[id].x, y = S.pos[id].y) => ({ x, y, ...secSize(id) });
+const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const othersOf = id => SEC_IDS.filter(k => k !== id && S.pos && S.pos[k] && $(k).classList.contains("free") && !$(k).classList.contains("hide"));
+const spotFree = (id, x, y, others) => { if (x < 0 || y < 0) return false; const r = secRect(id, x, y); return !others.some(k => overlap(r, secRect(k))); };
+function moveSec(id, x, y) {
+  const p = S.pos[id], z = (S.tz[id] || 100) / 100;
+  p.x = x; p.y = y; $(id).style.left = (x / z) + "px"; $(id).style.top = (y / z) + "px";
+}
+function settle(id) {   // si l'onglet en chevauche un autre : l'emplacement libre le plus proche
+  const p = S.pos[id], o = othersOf(id);
+  if (spotFree(id, p.x, p.y, o)) return;
+  const s = secSize(id), G = 2, cands = [], xs = [p.x], ys = [p.y];
+  for (const k of o) {
+    const r = secRect(k);
+    xs.push(r.x + r.w + G, r.x - s.w - G, r.x); ys.push(r.y + r.h + G, r.y - s.h - G, r.y);
+  }
+  for (const x of xs) for (const y of ys) cands.push([x, y]);
+  let best = null;
+  for (const [cx, cy] of cands) {
+    const x = Math.round(cx), y = Math.round(cy);
+    if (!spotFree(id, x, y, o)) continue;
+    const d = (x - p.x) ** 2 + (y - p.y) ** 2;
+    if (!best || d < best.d) best = { x, y, d };
+  }
+  if (!best) best = { x: 0, y: Math.round(o.reduce((m, k) => Math.max(m, secRect(k).y + secRect(k).h), 0) + G) };
+  moveSec(id, best.x, best.y);
+}
+function snap(id) {   // lâché près d'un bord : l'onglet s'y colle ou s'aligne
+  const p = S.pos[id], o = othersOf(id), s = secSize(id), G = 2, NEAR = 14;
+  const near = (v, list) => list.reduce((b, c) => Math.abs(c - v) <= NEAR && (b === null || Math.abs(c - v) < Math.abs(b - v)) ? c : b, null);
+  const xs = [0], ys = [0];
+  for (const k of o) { const r = secRect(k); xs.push(r.x + r.w + G, r.x - s.w - G, r.x, r.x + r.w - s.w); ys.push(r.y + r.h + G, r.y - s.h - G, r.y, r.y + r.h - s.h); }
+  const x = Math.round(near(p.x, xs) ?? p.x), y = Math.round(near(p.y, ys) ?? p.y);
+  for (const [cx, cy] of [[x, y], [x, p.y], [p.x, y]]) if (spotFree(id, cx, cy, o)) return moveSec(id, cx, cy);
+}
+function enableFree() {
+  S.tz = S.tz || {};   // chaque onglet garde exactement sa place actuelle
+  const mr = document.querySelector("main").getBoundingClientRect();
+  S.pos = S.pos || {};
+  for (const id of SEC_IDS) {
+    const e = $(id); if (e.classList.contains("hide") || S.pos[id]) continue;
+    const r = e.getBoundingClientRect(), z = (S.tz[id] || 100) / 100;
+    S.pos[id] = { x: Math.round(r.left - mr.left), y: Math.round(r.top - mr.top), w: Math.round(r.width / z) };
+  }
+  S.free = true; save(); freeLayout();
+}
+$("bfree").onclick = () => { if (S.free) { S.free = false; save(); freeLayout(); } else enableFree(); };
+for (const id of SEC_IDS) {
+  const sec = $(id), grip = sec.querySelector(".grip");
+  grip.addEventListener("pointerdown", e => {
+    if (!S.free || !document.body.classList.contains("unlocked") || e.button !== 0 || !S.pos[id]) return;
+    e.preventDefault(); grip.setPointerCapture(e.pointerId);
+    sec.style.zIndex = ++zTop;
+    const p = S.pos[id], x0 = e.clientX, y0 = e.clientY, px = p.x, py = p.y;
+    dragging = true;
+    const move = ev => {   // l'onglet suit la souris, par-dessus les autres ; la place est ajustée au relâchement
+      const nx = Math.max(0, Math.round(px + ev.clientX - x0)), ny = Math.max(0, Math.round(py + ev.clientY - y0));
+      moveSec(id, nx, ny);
+    };
+    const up = () => {
+      grip.removeEventListener("pointermove", move); grip.removeEventListener("pointerup", up); grip.removeEventListener("pointercancel", up);
+      dragging = false;
+      if (p.x !== px || p.y !== py) { settle(id); snap(id); }   // lâché sur un autre onglet : place libre la plus proche
+      save(); freeLayout();
+    };
+    grip.addEventListener("pointermove", move); grip.addEventListener("pointerup", up); grip.addEventListener("pointercancel", up);
+  });
+}
+document.addEventListener("mouseup", () => {   // largeur changée en tirant le coin d'un onglet
+  if (!S.free || !document.body.classList.contains("unlocked")) return;
+  let ch = false;
+  for (const id of SEC_IDS) { const e = $(id), w = parseFloat(e.style.width); if (e.classList.contains("free") && w && S.pos[id] && Math.abs(w - (S.pos[id].w || 0)) > 1) { S.pos[id].w = Math.round(w); ch = true; } }
+  if (ch) { save(); freeLayout(); }
+});
+window.addEventListener("resize", () => freeLayout());
+$("bfree").style.display = "none";
+window.addEventListener("resize", () => freeLayout());
+
+function applyDock() {
+  const w = $("wrap"), d = S.dock || "right";
+  w.className = "dock-" + d;
+  $("dock").value = d;
+  const row = d === "left" || d === "right", sp = S.split || 50;
+  $("wv").textContent = sp + "%";
+  const mn = document.querySelector("#wrap > main"), mp = $("smap");
+  if (row) { mn.style.flex = `0 0 calc(${sp}% - 5px)`; mp.style.flex = "1 1 0"; } else { mn.style.flex = ""; mp.style.flex = ""; }
+  $("wm").disabled = $("wp").disabled = !row;
+  $("mapwrap").style.maxHeight = (d === "top" || d === "bottom") ? "78vh" : "calc(100vh - 190px)";
+}
+function applyMapLock() {
+  const l = !!S.maplock;
+  $("maplock").textContent = l ? "🔒 Carte" : "🔓 Carte"; $("maplock").classList.toggle("on", !l);
+  for (const id of ["dock", "mz", "mp", "np", "nm"]) $(id).disabled = l;
+}
+$("maplock").onclick = () => { S.maplock = !S.maplock; applyMapLock(); save(); };
+applyMapLock();
+$("wm").onclick = () => { S.split = Math.max(20, (S.split || 50) - 5); applyDock(); save(); paintMap(); };
+$("wp").onclick = () => { S.split = Math.min(80, (S.split || 50) + 5); applyDock(); save(); paintMap(); };
+$("dock").onchange = () => { S.dock = $("dock").value; applyDock(); save(); paintMap(); };
+applyDock();
+$("rup").value = S.rupees; $("showdone").checked = !!S.hidedone;
+$("smap").classList.toggle("hide", !S.showmap); $("bmap").classList.toggle("on", S.showmap);
+setCell(S.cell); setZoom(S.zoom);
+buildOpts();
+full();
+</script>
+<script src="sec_size.js"></script>
+<script src="ap_client.js"></script>
+</body>
+</html>

@@ -1,0 +1,565 @@
+// Auto-tracking Archipelago commun : comme PopTracker, le tracker se connecte au serveur de la partie
+// en « Tracker » (il lit seulement) puis coche les objets reçus et les checks faits.
+// Chargé à la fin de la page : il utilise les globales du tracker (state, CELLS, save…).
+(() => {
+  const page = location.pathname.split("/").pop().replace(/\.html$/i, "").toLowerCase();
+  const T = typeof APTABLES !== "undefined" ? APTABLES : {};
+  const N = s => String(s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+  // ---------- outils communs ----------
+  // counts : Map(nom normalisé -> nombre d'exemplaires reçus)
+  const has = (c, name) => c.get(N(name)) || 0;
+  const sum = (c, ...names) => names.reduce((a, n) => a + has(c, n), 0);
+  const put_ = (out, id, v) => { if (v > 0) out[id] = Math.max(out[id] || 0, v); };
+  const highest = (c, list) => list.reduce((a, [name, v]) => has(c, name) ? Math.max(a, v) : a, 0);
+
+  // pages à base de state / CELLS : on monte la valeur, on n'enlève jamais
+  const setCells = values => {
+    for (const [id, v] of Object.entries(values)) {
+      const cell = CELLS[id];
+      if (!cell) continue;
+      const next = Math.max(state[id] || 0, Math.min(v, cell.max));
+      if (next !== (state[id] || 0)) { state[id] = next; cell.update(); }
+    }
+    save();
+  };
+
+  // ---------- Ocarina of Time (OOTR et OOTRR) ----------
+  const OOT_ONE = {
+    "Kokiri Sword": "sword", "Biggoron Sword": "biggoron", "Deku Shield": "deku", "Hylian Shield": "hylian", "Mirror Shield": "mirror",
+    "Goron Tunic": "goron_tunic", "Zora Tunic": "zora_tunic", "Iron Boots": "iron", "Hover Boots": "hover", "Gerudo Membership Card": "gerudo",
+    "Stone of Agony": "agony", "Megaton Hammer": "hammer", "Lens of Truth": "lens", "Boomerang": "boomerang", "Fire Arrows": "fire_arrow",
+    "Ice Arrows": "ice_arrow", "Light Arrows": "light_arrow", "Dins Fire": "dins", "Farores Wind": "farore", "Nayrus Love": "nayru",
+    "Rutos Letter": "ruto_letter", "Double Defense": "ddef", "Master Sword": "master",
+    "Forest Medallion": "forest_m", "Fire Medallion": "fire_m", "Water Medallion": "water_m", "Spirit Medallion": "spirit_m",
+    "Shadow Medallion": "shadow_m", "Light Medallion": "light_m", "Kokiri's Emerald": "kokiri", "Goron's Ruby": "goron", "Zora's Sapphire": "zora",
+    "Zeldas Lullaby": "lullaby", "Eponas Song": "epona", "Sarias Song": "saria", "Suns Song": "sun", "Song of Time": "time",
+    "Song of Storms": "storms", "Minuet of Forest": "minuet", "Bolero of Fire": "bolero", "Serenade of Water": "serenade",
+    "Requiem of Spirit": "requiem", "Nocturne of Shadow": "nocturne", "Prelude of Light": "prelude",
+  };
+  const OOT_COUNT = { "Progressive Hookshot": "hookshot", "Progressive Strength Upgrade": "strength", "Progressive Wallet": "wallet",
+    "Progressive Scale": "scale", "Magic Meter": "dmagic", "Bomb Bag": "bombbag", "Bow": "bow", "Slingshot": "slingshot",
+    "Ocarina": "ocarina", "Gold Skulltula Token": "gs", "Magic Bean": "beans" };
+  const OOT_DUNGEONS = { "Forest Temple": "forest", "Fire Temple": "fire", "Water Temple": "water", "Spirit Temple": "spirit",
+    "Shadow Temple": "shadow", "Bottom of the Well": "botw", "Gerudo Training Ground": "gtg", "Thieves Hideout": "fortress",
+    "Ganons Castle": "ganon" };
+  const OOT_ADULT = ["Pocket Egg", "Pocket Cucco", "Cojiro", "Odd Mushroom", "Odd Potion", "Poachers Saw", "Broken Sword",
+    "Prescription", "Eyeball Frog", "Eyedrops", "Claim Check"].map((n, i) => [n, i + 1]);
+  function ootItems(c, remake) {
+    const out = {};
+    for (const [n, id] of Object.entries(OOT_ONE)) if (has(c, n)) out[id] = 1;
+    for (const [n, id] of Object.entries(OOT_COUNT)) put_(out, id, has(c, n));
+    for (const [n, id] of Object.entries(OOT_DUNGEONS)) {
+      put_(out, "sk_" + id, has(c, `Small Key (${n})`));
+      if (has(c, `Small Key Ring (${n})`)) out["sk_" + id] = 99;
+      if (has(c, `Boss Key (${n})`)) out["bk_" + id] = 1;
+    }
+    put_(out, "beans", has(c, "Magic Bean Pack") ? 10 : 0);
+    // bâtons et noix : niveau 1 = on en a, puis une capacité de plus par amélioration
+    for (const [id, base, cap] of [["sticks", ["Deku Stick (1)"], "Deku Stick Capacity"],
+      ["nuts", ["Deku Nuts (5)", "Deku Nuts (10)"], "Deku Nut Capacity"]])
+      if (sum(c, ...base, cap)) out[id] = 1 + has(c, cap);
+    if (sum(c, "Bombchus", "Bombchus (5)", "Bombchus (10)", "Bombchus (20)")) out.bombchu = 1;
+    put_(out, "bottle", sum(c, "Bottle", "Bottle with Milk", "Bottle with Red Potion", "Bottle with Green Potion",
+      "Bottle with Blue Potion", "Bottle with Fairy", "Bottle with Fish", "Bottle with Blue Fire", "Bottle with Bugs",
+      "Bottle with Big Poe", "Bottle with Poe"));
+    if (remake) {
+      put_(out, "zelda_letter", highest(c, [["Weird Egg", 1], ["Zeldas Letter", 2]]));
+      put_(out, "egg", highest(c, OOT_ADULT));
+    } else {
+      put_(out, "child_trade", highest(c, [["Weird Egg", 1], ["Zeldas Letter", 3]]));
+      put_(out, "adult_trade", highest(c, OOT_ADULT));
+    }
+    return out;
+  }
+
+  // ---------- Ship of Harkinian : mêmes cases que l'OOTR, mais quelques noms différents ----------
+  const SOH_ITEM = {
+    "Strength Upgrade": "Progressive Strength Upgrade", "Progressive Bomb Bag": "Bomb Bag", "Progressive Bow": "Bow",
+    "Progressive Slingshot": "Slingshot", "Progressive Magic Meter": "Magic Meter", "Progressive Ocarina": "Ocarina",
+    "Progressive Nut Capacity": "Deku Nut Capacity", "Progressive Stick Capacity": "Deku Stick Capacity", "Biggoron's Sword": "Biggoron Sword",
+    "Fire Arrow": "Fire Arrows", "Ice Arrow": "Ice Arrows", "Light Arrow": "Light Arrows", "Bottle with Ruto's Letter": "Rutos Letter",
+    "Empty Bottle": "Bottle", "Broken Goron's Sword": "Broken Sword", "World's Finest Eyedrops": "Eyedrops", "Bombchu Bag": "Bombchus",
+  };
+  for (const [soh, ootr] of Object.entries({ "Forest Temple": "Forest Temple", "Fire Temple": "Fire Temple", "Water Temple": "Water Temple",
+    "Spirit Temple": "Spirit Temple", "Shadow Temple": "Shadow Temple", "Bottom of the Well": "Bottom of the Well",
+    "Training Ground": "Gerudo Training Ground", "Gerudo Fortress": "Thieves Hideout", "Ganon's Castle": "Ganons Castle" }))
+    Object.assign(SOH_ITEM, { [`${soh} Small Key`]: `Small Key (${ootr})`, [`${soh} Key Ring`]: `Small Key Ring (${ootr})`,
+      [`${soh} Boss Key`]: `Boss Key (${ootr})` });
+  const sohCounts = c => {
+    const out = new Map(c);
+    for (const [soh, ootr] of Object.entries(SOH_ITEM)) if (has(c, soh)) out.set(N(ootr), has(c, ootr) + has(c, soh));
+    return out;
+  };
+  // nom SoH du check -> nom du tracker, pour ceux qui diffèrent
+  const SOH_CHECK = {
+    "DMT Trade Claim Check": "DMT Biggoron", "LW Deku Theater Mask of Truth": "Deku Theater Mask of Truth",
+    "LW Deku Theater Skull Mask": "Deku Theater Skull Mask", "Ganon's Castle Tower Boss Key Chest": "Ganons Tower Boss Key Chest",
+    "Graveyard Hookshot Chest": "Graveyard Dampe Race Hookshot Chest", "HC GS in Tree": "HC GS Tree",
+    "HF GS Stone Bridge Tree Grotto": "HF GS Near Kak Grotto", "HC OGC GS": "OGC GS",
+    "GF 1 Torch Carpenter": "Hideout 1 Torch Jail Gerudo Key", "GF Double Cell Carpenter": "Hideout 2 Torches Jail Gerudo Key",
+    "GF Dead End Carpenter": "Hideout 3 Torches Jail Gerudo Key", "GF Steep Slope Carpenter": "Hideout 4 Torches Jail Gerudo Key",
+    "GF Freed All Carpenters": "Hideout Gerudo Membership Card", "Kak GS Guards House": "Kak GS Near Gate Guard",
+    "Market Market GS Guard House": "Market GS Guard House", "Market Shooting Gallery": "Market Shooting Gallery Reward",
+    "Shadow Temple GS Like Like Room": "Shadow Temple GS Invisible Blades Room", "Market ToT Light Arrow Cutscene": "ToT Light Arrows Cutscene",
+    "Wasteland Carpet Salesman": "Wasteland Bombchu Salesman",
+  };
+  function sohChecks(list) {
+    const map = new Map(OOTDATA.points.flatMap(p => p.c).map(n => [N(n), n]));
+    for (const [soh, ours] of Object.entries(SOH_CHECK)) map.set(N(soh), ours);
+    return list.map(l => map.get(N(l.name)) || map.get(N(l.name.replace(/ Container$/, "").replace(/^KF Mido /, "KF Midos ")))).filter(Boolean);
+  }
+
+  // ---------- OoT Randomizer Remake : pas d'objets « progressifs », chaque niveau a son nom ----------
+  function remakeItems(c) {
+    const out = ootItems(c, true);
+    const level = (id, ...names) => put_(out, id, highest(c, names.map((n, i) => [n, i + 1])));
+    level("hookshot", "Hookshot", "Longshot");
+    level("strength", "Goron Bracelet", "Silver Gauntlets", "Golden Gauntlets");
+    level("scale", "Silver Scale", "Golden Scale");
+    level("bombbag", "Bomb Bag", "Big Bomb Bag", "Biggest Bomb Bag");
+    level("bow", "Fairy Bow", "Big Quiver", "Biggest Quiver");
+    level("slingshot", "Fairy Slingshot", "Big Bullet Bag", "Biggest Bullet Bag");
+    level("dmagic", "Magic Meter", "Double Magic");
+    level("ocarina", "Fairy Ocarina", "Ocarina of Time");
+    level("wallet", "Adult's Wallet", "Giant's Wallet");
+    level("sticks", "Deku Sticks", "Deku Stick Capacity (20)", "Deku Stick Capacity (30)");
+    level("nuts", "Deku Nuts", "Deku Nut Capacity (30)", "Deku Nut Capacity (40)");
+    put_(out, "bottle", sum(c, "Empty Bottle", "Bottle with Milk"));
+    for (const [n, id] of [["Biggoron's Sword", "biggoron"], ["Kokiri Emerald", "kokiri"], ["Goron Ruby", "goron"], ["Zora Sapphire", "zora"]])
+      if (has(c, n)) out[id] = 1;
+    if (sum(c, "Bombchus (Small)", "Bombchus (Large)")) out.bombchu = 1;
+    put_(out, "zelda_letter", has(c, "Zelda's Letter") ? 2 : 0);
+    return out;
+  }
+
+  // ---------- A Link to the Past ----------
+  const LTTP_ONE = { "Hookshot": "hookshot", "Magic Powder": "powder", "Mushroom": "mushroom", "Fire Rod": "firerod", "Ice Rod": "icerod",
+    "Bombos": "bombos", "Ether": "ether", "Quake": "quake", "Shovel": "shovel", "Lamp": "lamp", "Hammer": "hammer", "Flute": "flute",
+    "Activated Flute": "flute", "Bug Catching Net": "net", "Book of Mudora": "book", "Magic Mirror": "mirror", "Cane of Somaria": "somaria",
+    "Cane of Byrna": "byrna", "Cape": "cape", "Moon Pearl": "pearl", "Pegasus Boots": "boots", "Flippers": "flippers",
+    "Magic Upgrade (1/2)": "magic" };
+  const LTTP_DUNGEONS = { "Hyrule Castle": "hc", "Eastern Palace": "ep", "Desert Palace": "dp", "Tower of Hera": "th",
+    "Agahnims Tower": "at", "Palace of Darkness": "pd", "Swamp Palace": "sp", "Skull Woods": "sw", "Thieves Town": "tt",
+    "Ice Palace": "ip", "Misery Mire": "mm", "Turtle Rock": "tr", "Ganons Tower": "gt" };
+  function lttpItems(c) {
+    const out = {};
+    for (const [n, id] of Object.entries(LTTP_ONE)) if (has(c, n)) out[id] = 1;
+    put_(out, "sword", Math.max(has(c, "Progressive Sword"), highest(c, [["Fighter Sword", 1], ["Master Sword", 2], ["Tempered Sword", 3], ["Golden Sword", 4]])));
+    put_(out, "glove", Math.max(has(c, "Progressive Glove"), highest(c, [["Power Glove", 1], ["Titans Mitts", 2]])));
+    put_(out, "shield", Math.max(has(c, "Progressive Shield"), highest(c, [["Blue Shield", 1], ["Red Shield", 2], ["Mirror Shield", 3]])));
+    const mail = has(c, "Progressive Mail");
+    put_(out, "armor", Math.max(mail ? mail + 1 : 0, highest(c, [["Blue Mail", 2], ["Red Mail", 3]])));
+    const bows = sum(c, "Progressive Bow", "Progressive Bow (Alt)");
+    put_(out, "bow", Math.max(bows >= 2 ? 3 : bows, highest(c, [["Bow", 1], ["Silver Bow", 3], ["Silver Arrows", 3]])));
+    const blue = has(c, "Blue Boomerang"), red = has(c, "Red Boomerang");
+    put_(out, "boomerang", blue && red ? 3 : red ? 2 : blue ? 1 : 0);
+    if (sum(c, "Bombs (3)", "Bombs (10)", "Single Bomb")) out.bombs = 1;
+    put_(out, "bottle", sum(c, "Bottle", "Bottle (Bee)", "Bottle (Blue Potion)", "Bottle (Fairy)", "Bottle (Good Bee)", "Bottle (Green Potion)", "Bottle (Red Potion)"));
+    put_(out, "triforce", sum(c, "Triforce Piece", "Power Star"));
+    put_(out, "hearts", sum(c, "Boss Heart Container", "Sanctuary Heart Container"));
+    for (const [n, id] of Object.entries(LTTP_DUNGEONS)) {
+      put_(out, "sk_" + id, has(c, `Small Key (${n})`));
+      if (has(c, `Big Key (${n})`)) out["bk_" + id] = 1;
+    }
+    return out;
+  }
+
+  // ---------- The Legend of Zelda (Z1R) ----------
+  function z1Items(c) {
+    const out = {};
+    for (const [n, id] of Object.entries({ "Bomb": "bomb", "Bow": "bow", "Recorder": "recorder", "Food": "bait", "Letter": "letter",
+      "Magical Rod": "wand", "Book of Magic": "book", "Raft": "raft", "Stepladder": "ladder", "Magical Shield": "shield",
+      "Power Bracelet": "bracelet", "Magical Key": "magickey" })) if (has(c, n)) out[id] = 1;
+    put_(out, "boomerang", highest(c, [["Boomerang", 1], ["Magical Boomerang", 2]]));
+    put_(out, "arrow", highest(c, [["Arrow", 1], ["Silver Arrow", 2]]));
+    put_(out, "candle", highest(c, [["Candle", 1], ["Red Candle", 2]]));
+    put_(out, "sword", highest(c, [["Sword", 1], ["White Sword", 2], ["Magical Sword", 3]]));
+    put_(out, "ring", highest(c, [["Blue Ring", 1], ["Red Ring", 2]]));
+    if (has(c, "Heart Container")) out.hearts = 3 + has(c, "Heart Container");
+    for (let i = 1; i <= Math.min(8, has(c, "Triforce Fragment")); i++) out[`tri${i}_m`] = 1;   // fragments anonymes : remplis dans l'ordre
+    return out;
+  }
+
+  // ---------- pages dont les cases portent le nom Archipelago (SSR, TPR) ----------
+  const cellByName = () => {
+    const map = new Map();
+    for (const [id, cell] of Object.entries(CELLS)) {
+      map.set(N(id), id);
+      if (cell.def.name) map.set(N(cell.def.name), id);
+    }
+    return map;
+  };
+  function namedItems(c, alias) {
+    const map = cellByName(), out = {};
+    for (const [name, n] of c) {
+      const [id, per] = alias[name] || [map.get(name), 1];
+      if (id) out[id] = (out[id] || 0) + n * per;
+    }
+    return out;
+  }
+  const alias = list => Object.fromEntries(list.map(([name, id, per = 1]) => [N(name), [id, per]]));
+  const SS_ALIAS = alias([["Gratitude Crystal", "Gratitude Crystals"], ["Gratitude Crystal Pack", "Gratitude Crystals", 5],
+    ["Faron Song of the Hero Part", "Song of the Hero"], ["Eldin Song of the Hero Part", "Song of the Hero"],
+    ["Lanayru Song of the Hero Part", "Song of the Hero"]]);
+  const BATREAUX = { "First Reward": "5 Crystals", "Second Reward": "10 Crystals", "Third Reward": "30 Crystals", "Chest": "30 Crystals Chest",
+    "Fourth Reward": "40 Crystals", "Fifth Reward": "50 Crystals", "Sixth Reward": "70 Crystals", "Seventh Reward": "70 Crystals Second Reward",
+    "Final Reward": "80 Crystals" };
+  const TP_ALIAS = alias([
+    ["Progressive Fishing Rod", "tp_fishing_rod"], ["Progressive Hero's Bow", "tp_hero_bow"], ["Progressive Clawshot", "tp_clawshot"],
+    ["Progressive Dominion Rod", "tp_dominion_rod"], ["Progressive Sky Book", "tp_ancient_sky_book"], ["Progressive Hidden Skill", "tp_hidden_skills"],
+    ["Progressive Wallet", "tp_wallet"], ["Progressive Master Sword", "tp_wooden_sword"], ["Progressive Mirror Shard", "tp_mirror_chamber_portal", 0],
+    ["Shadow Crystal", "tp_crystal"], ["Poe Soul", "tp_poe_souls"], ["Ashei's Sketch", "tp_ashei_sketch"], ["Auru's Memo", "tp_auru_memo"],
+    ["Empty Bottle (Fishing Hole)", "tp_bottle"], ["Lantern Oil (Coro Bottle)", "tp_bottle"], ["Milk (half) (Sera Bottle)", "tp_bottle"],
+    ["Great Fairy Tears (Jovani)", "tp_bottle"], ["Bombs (5)", "tp_bomb", 0], ["Gate Keys", "tp_gate_key"],
+    ["Gerudo Desert Bublin Camp Key", "tp_desert_key"], ["Bedroom Key", "tp_ruins_bedroom_key"],
+    ["Forest Temple Small Key", "tp_forest_keys"], ["Forest Temple Big Key", "tp_forest_big_key"],
+    ["Goron Mines Small Key", "tp_mines_keys"], ["Goron Mines Key Shard", "tp_mines_key_shard_i"],
+    ["Lakebed Temple Small Key", "tp_lakebed_keys"], ["Lakebed Temple Big Key", "tp_lakebed_big_key"],
+    ["Arbiters Grounds Small Key", "tp_grounds_keys"], ["Arbiters Grounds Big Key", "tp_grounds_big_key"],
+    ["Snowpeak Ruins Small Key", "tp_ruins_keys"], ["Temple of Time Small Key", "tp_time_keys"], ["Temple of Time Big Key", "tp_time_big_key"],
+    ["City in The Sky Small Key", "tp_sky_key"], ["City in The Sky Big Key", "tp_sky_big_key"],
+    ["Palace of Twilight Small Key", "tp_twilight_keys"], ["Palace of Twilight Big Key", "tp_twilight_big_key"],
+    ["Hyrule Castle Small Key", "tp_hyrule_castle_keys"], ["Hyrule Castle Big Key", "tp_hyrule_castle_big_key"],
+    ["Female Ant", "tp_ant_female"], ["Male Ant", "tp_ant_male"], ["Female Mantis", "tp_mantis_female"], ["Male Mantis", "tp_mantis_male"],
+    ...["Butterfly", "Phasmid", "Dayfly", "Stag Beetle", "Ladybug", "Grasshopper", "Beetle", "Pill Bug", "Snail", "Dragonfly"]
+      .flatMap(b => ["Male", "Female"].map(s => [`${s} ${b}`, `tp_${b.toLowerCase().replace(" ", "_")}_${s.toLowerCase()}`])),
+  ]);
+
+  // ---------- Wind Waker et Minish Cap : tables du paquet PopTracker (identifiant d'objet) ----------
+  function packItems(table, ids) {
+    const out = {}, fixed = {};
+    for (const id of ids) for (const [code, type, arg] of table[id] || []) {
+      if (type === "toggle") fixed[code] = Math.max(fixed[code] || 0, 1);
+      else if (type === "progressive" && arg) fixed[code] = Math.max(fixed[code] || 0, arg);
+      else out[code] = (out[code] || 0) + 1;                // compté (la case plafonne toute seule)
+    }
+    for (const [code, v] of Object.entries(fixed)) out[code] = Math.max(out[code] || 0, v);
+    return out;
+  }
+
+  // ---------- LADX ----------
+  const LADX_ITEM = { "Progressive Sword": "SWORD", "Progressive Shield": "SHIELD", "Toadstool": "TOADSTOOL", "Magic Powder": "MAGIC_POWDER",
+    "Shovel": "SHOVEL", "Bomb": "BOMB", "Bow": "BOW", "Feather": "FEATHER", "Progressive Power Bracelet": "POWER_BRACELET",
+    "Pegasus Boots": "PEGASUS_BOOTS", "Flippers": "FLIPPERS", "Hookshot": "HOOKSHOT", "Magic Rod": "MAGIC_ROD", "Boomerang": "BOOMERANG",
+    "Blue Tunic": "BLUE_TUNIC", "Ocarina": "OCARINA", "Ballad of the Wind Fish": "SONG1", "Manbo's Mambo": "SONG2", "Frog's Song of Soul": "SONG3",
+    "BowWow": "BOWWOW", "Rooster": "ROOSTER", "Tail Key": "TAIL_KEY", "Angler Key": "ANGLER_KEY", "Face Key": "FACE_KEY", "Bird Key": "BIRD_KEY",
+    "Slime Key": "SLIME_KEY", "Gold Leaf": "GOLD_LEAF", "Seashell": "SEASHELL", "Full Moon Cello": "INSTRUMENT1", "Conch Horn": "INSTRUMENT2",
+    "Sea Lily's Bell": "INSTRUMENT3", "Surf Harp": "INSTRUMENT4", "Wind Marimba": "INSTRUMENT5", "Coral Triangle": "INSTRUMENT6",
+    "Organ of Evening Calm": "INSTRUMENT7", "Thunder Drum": "INSTRUMENT8",
+    ...Object.fromEntries(["Yoshi Doll", "Ribbon", "Dog Food", "Bananas", "Stick", "Honeycomb", "Pineapple", "Hibiscus", "Letter", "Broom",
+      "Fishing Hook", "Necklace", "Scale", "Magnifying Glass"].map(n => [n, "TRADING_ITEM_" + n.toUpperCase().replace(/ /g, "_")])) };
+  const LADX_MAX = { SWORD: 2, SHIELD: 2, POWER_BRACELET: 2, GOLD_LEAF: 5, SEASHELL: 26 };
+  function ladxCheck(apId) {
+    const x = apId - 10000000, room = "0x" + (x % 1000).toString(16).toUpperCase().padStart(3, "0"), kind = Math.floor(x / 1000);
+    const list = Object.keys(window.coordDict || vanillaCoordDict).filter(k => k.split("-")[0] === room);
+    if (list.length < 2) return list[0];
+    const find = (...suffix) => suffix.map(s => room + s).find(k => list.includes(k));
+    if (room === "0x301") return find(kind === 1 ? "-0" : "-1");                 // fée des tuniques
+    if (room === "0x2A1") return find(kind ? "-1" : "-0");                       // magasin
+    return kind === 0 ? find("", "-0") : find("-Owl", "-Trade", "-1") || list[0];
+  }
+
+  // ---------- Oracle of Seasons / Ages ----------
+  const OOS_DUNGEONS = { "Hero's Cave": 0, "Gnarled Root Dungeon": 1, "Snake's Remains": 2, "Poison Moth's Lair": 3,
+    "Dancing Dragon Dungeon": 4, "Unicorn's Cave": 5, "Ancient Ruins": 6, "Explorer's Crypt": 7, "Sword & Shield Dungeon": 8 };
+  const OOS_ALIAS = alias([
+    ["Progressive Sword", "sword1"], ["Progressive Shield", "shield1"], ["Progressive Boomerang", "boomerang1"],
+    ["Progressive Feather", "feather1"], ["Progressive Slingshot", "slingshot1"], ["Biggoron's Sword", "biggoron_sword"],
+    ["Magnetic Gloves", "magnet"], ["Power Bracelet", "bracelet"], ["Ricky's Flute", "flute_generic"], ["Dimitri's Flute", "flute_generic"],
+    ["Moosh's Flute", "flute_generic"], ["Bombs (10)", "bombs"], ["Bombs (20)", "bombs"], ["Bombchus (10)", "bombchus"],
+    ["Bombchus (20)", "bombchus"], ["Heart Container", "heart_container"], ["Gasha Seed", "gashaseeds"], ["Spring Banana", "banana"],
+    ["X-Shaped Jewel", "xjewel"], ["Rod of Seasons (Spring)", "spring"], ["Rod of Seasons (Summer)", "summer"],
+    ["Rod of Seasons (Autumn)", "fall"], ["Rod of Seasons (Winter)", "winter"],
+    ...Object.entries(OOS_DUNGEONS).flatMap(([n, i]) => [[`Small Key (${n})`, `d${i}sk`], [`Boss Key (${n})`, `d${i}bk`],
+      [`Master Key (${n})`, `d${i}_master_key`]]),
+  ]);
+  const OOA_ALIAS = alias([["Ricky's Flute", "flute"], ["Dimitri's Flute", "flute"], ["Moosh's Flute", "flute"], ["Stationery", "stationary"],
+    ["Gasha Seed", "gashaseeds"], ["Heart Container", "heart_container"], ["Small Key (Linked Hero's Cave)", "d11sk"],
+    ["Master Key (Linked Hero's Cave)", "d11mk"]]);
+
+  // ---------- pages à moteur (Z2R, OOSR, OOAR) : ITEMS / get / put / E ----------
+  function engineItems(c, table) {
+    const map = new Map();
+    for (const [id, d] of Object.entries(ITEMS)) { if (d.name && !map.has(N(d.name))) map.set(N(d.name), id); map.set(N(id), id); }
+    const out = {};
+    for (const [name, n] of c) {
+      const [id, per] = table[name] || [map.get(name), 1];
+      if (id && ITEMS[id]) out[id] = (out[id] || 0) + n * per;
+    }
+    return out;
+  }
+  const setEngine = values => {
+    for (const [id, v] of Object.entries(values)) {
+      const d = ITEMS[id], next = Math.max(get(id), Math.min(v, maxOf(d)));
+      if (next !== get(id)) put(id, next);
+    }
+  };
+  const takeSections = keys => { for (const k of keys) { const s = E.SECTIONS[k]; if (s && !E.taken(s)) E.setTaken(s, 1); } };
+  const sectionByName = () => {
+    const map = new Map();
+    for (const key of Object.keys(E.SECTIONS)) map.set(N(key.split("/").pop()), key);
+    return map;
+  };
+  const engine = (game, table, keys) => ({
+    games: [game],
+    items: c => setEngine(engineItems(c, table)),
+    checks: list => takeSections(keys(list)),
+    paint: () => changed(),
+  });
+
+  // ---------- un adaptateur par page ----------
+  const ADAPTERS = {
+    ootr: () => ({ games: ["Ocarina of Time", "Ship of Harkinian"],
+      items: c => setCells(ootItems(game === "Ship of Harkinian" ? sohCounts(c) : c, false)),
+      checks: list => {
+        const done = (state.ootr_done ||= {});
+        (game === "Ship of Harkinian" ? sohChecks(list) : list.map(l => l.name)).forEach(n => { done[n] = 1; });
+        save();
+      } }),
+    ootrr: () => ({ games: null, like: /ocarina|oot/i, items: c => setCells(remakeItems(c)), checks: () => {} }),
+    alttpr: () => ({ games: ["A Link to the Past"], items: c => setCells(lttpItems(c)),
+      checks: list => {
+        const seen = new Set(list.map(l => l.name)), done = (state.map_done ||= {});
+        for (const [key, names] of Object.entries(T.alttpr)) {
+          const node = Object.values(MAPDATA).map(m => m[key.split("/")[0]]).find(Boolean);
+          const section = node?.sections.find(s => s.name === key.split("/")[1]);
+          const n = names.filter(x => seen.has(x)).length;
+          if (!section || !n) continue;
+          // coffres de donjon : cartes et boussoles comptent aussi, on garde 1 coffre tant qu'il en reste à ouvrir
+          const v = Math.max(done[key] || 0, n === names.length ? section.count : Math.min(n, section.count - 1));
+          if (v) done[key] = v;
+        }
+        save();
+      } }),
+    tpr: () => ({ games: ["Twilight Princess"], items: c => setCells(namedItems(c, TP_ALIAS)),
+      checks: list => {
+        const done = (state.tp_done ||= {});
+        for (const l of list) {
+          const [point, name] = T.tpr[l.name] || [];
+          const p = TPDATA.points.find(x => x.name === point && x.checks.some(k => k.n === name));
+          const k = p?.checks.find(x => x.n === name);
+          if (k) done[k.g ? `g:${k.g}` : `${p.id}:${k.id}`] = 1;
+        }
+        save();
+      } }),
+    ss: () => ({ games: ["Skyward Sword"], items: c => setCells(namedItems(c, SS_ALIAS)),
+      checks: list => {
+        const done = (state.checked ||= {}), ids = new Map(SSDATA.checks.map(k => [N(k.n), k.id]));
+        for (const l of list) {
+          const m = l.name.match(/^Batreaux's House - (.+)$/);
+          const id = ids.get(N(m && BATREAUX[m[1]] ? `Batreaux's House - ${BATREAUX[m[1]]}` : l.name));
+          if (id !== undefined) done[id] = 1;
+        }
+        save(); window.ssRefresh?.();
+      } }),
+    z1r: () => ({ games: ["The Legend of Zelda"], items: c => setCells(z1Items(c)), checks: () => {}, noChecks: true }),
+    wwr: () => ({ games: ["The Wind Waker"], byId: true,
+      items: (c, ids) => {
+        for (const [id, v] of Object.entries(packItems(T.wwr_items, ids))) {
+          if (!ITEMS[id]) continue;
+          const next = Math.max(get(id), Math.min(v, maxOf(ITEMS[id])));
+          if (next !== get(id)) { state[id] = next; (CELLS[id] || []).forEach(u => u()); }
+        }
+        save();
+      },
+      checks: list => {
+        const done = (state.ww_done ||= {}), nodes = new Map(WWDATA.nodes.filter(n => n.k).map(n => [n.k, n])), count = {};
+        for (const l of list) for (const path of T.wwr[l.id] || []) { const k = path.slice(1); count[k] = (count[k] || 0) + 1; }
+        for (const [k, n] of Object.entries(count)) if (nodes.has(k)) done[k] = Math.max(done[k] || 0, Math.min(n, nodes.get(k).c || 1));
+        save();
+      } }),
+    tmcr: () => ({ games: ["The Minish Cap"], byId: true,
+      items: (c, ids) => {
+        for (const [id, v] of Object.entries(packItems(T.tmcr_items, ids))) {
+          if (!ITEMS[id]) continue;
+          const next = Math.max(get(id), Math.min(v, maxOf(ITEMS[id])));
+          if (next !== get(id)) put(id, next);
+        }
+        save(); refreshAll();
+      },
+      checks: list => {
+        const done = (state.tm_done ||= {}), count = {};
+        const sections = new Map(TMDATA.points.flatMap(p => p.sections.map(s => [s.key, s])));
+        for (const l of list) for (const path of T.tmcr[l.id] || []) count[path] = (count[path] || 0) + 1;
+        for (const [path, n] of Object.entries(count)) {
+          const s = sections.get(path) || sections.get(path.slice(1));
+          if (!s) continue;
+          if (s.hosted && ITEMS[s.hosted]) put(s.hosted, 1);
+          else done[s.key] = Math.max(done[s.key] || 0, Math.min(n, s.count ?? 1));
+        }
+        save(); refreshAll();
+      } }),
+    ladxr: () => ({ games: ["Links Awakening DX"],
+      items: c => {
+        for (const [name, id] of Object.entries(LADX_ITEM)) {
+          const n = Math.min(has(c, name), LADX_MAX[id] || 1);
+          if (n > (S.inv[id] || 0)) S.inv[id] = n;
+        }
+        save(); update(true);
+      },
+      checks: list => {
+        for (const l of list) { const id = ladxCheck(l.id); if (id) S.checked[id] = true; }
+        save(); update(true);
+      } }),
+    z2r: () => engine("Zelda II The Adventure of Link", {}, list => list.map(l => l.name)),
+    oosr: () => engine("The Legend of Zelda - Oracle of Seasons", OOS_ALIAS, list => {
+      const names = sectionByName();
+      const codes = new Map(typeof OOSRAUTO === "undefined" ? [] : OOSRAUTO.checks.map(([f, b, keys]) => [f * 256 + b, keys]));
+      return list.flatMap(l => codes.get(l.id) || [names.get(N(l.name))]);
+    }),
+    ooar: () => engine("The Legend of Zelda - Oracle of Ages", OOA_ALIAS, list => {
+      const names = sectionByName();
+      return list.map(l => names.get(N(l.name)));
+    }),
+  };
+  if (!ADAPTERS[page]) return;
+  const adapter = ADAPTERS[page]();
+
+  // ---------- connexion ----------
+  const PREF = `willxtracker.${page}.ap`;
+  let prefs = { server: "", name: "", on: false };
+  try { prefs = { ...prefs, ...JSON.parse(localStorage.getItem(PREF)) }; } catch {}
+  const keep = () => localStorage.setItem(PREF, JSON.stringify(prefs));
+  let password = "";   // jamais enregistré
+  let game = "", itemName = null, locName = null, received = [], checked = new Set(), last = "";
+
+  // applique tout ce qu'on a reçu dès que les noms sont connus
+  function apply(force) {
+    if (!itemName) return;
+    const counts = new Map();
+    for (const id of received) { const n = N(itemName[id]); counts.set(n, (counts.get(n) || 0) + 1); }
+    const list = [...checked].map(id => ({ id, name: locName[id] || "" }));
+    const sig = JSON.stringify([received.length, list.length]);
+    if (!force && sig === last) return;   // un clic de ta part n'est pas réécrit sans nouveauté
+    last = sig;
+    try {
+      adapter.items(counts, received);
+      adapter.checks(list);
+      adapter.paint?.();
+    } catch (e) {
+      console.error(e);
+      status("Archipelago : erreur", "err", "Erreur en cochant le tracker : " + e.message);
+    }
+  }
+
+  // ---------- bouton et petite fenêtre ----------
+  const button = document.createElement("button");
+  button.id = "apbtn";
+  button.className = "tgl";
+  button.title = "Coche les objets et les checks depuis le serveur Archipelago";
+  const anchor = document.getElementById("auto");
+  if (anchor) anchor.after(" ", button); else document.body.prepend(button);
+  const panel = document.createElement("div");
+  panel.id = "appanel";
+  panel.innerHTML = `<b>Archipelago</b>
+    <label>Serveur<input id="apserver" placeholder="archipelago.gg:12345" spellcheck="false"></label>
+    <label>Nom du joueur<input id="apname" spellcheck="false" maxlength="32"></label>
+    <label>Mot de passe (si la salle en a un)<input id="appass" type="password" autocomplete="off"></label>
+    <div><button id="apgo">Connecter</button> <button id="apstop">Déconnecter</button> <button id="apclose">Fermer</button></div>
+    <div id="apmsg"></div>`;
+  const style = document.createElement("style");
+  style.textContent = `
+    #appanel { position: fixed; z-index: 1000; top: 8px; left: 8px; width: 270px; display: none; flex-direction: column; gap: 7px; padding: 10px; background: #17171cf7; color: #fff; border: 1px solid #888; border-radius: 8px; font-size: 13px; }
+    #appanel label { display: flex; flex-direction: column; gap: 2px; }
+    #appanel input, #appanel button { background: #2c2c32; color: #fff; border: 1px solid #666; border-radius: 4px; font: inherit; padding: 3px 6px; }
+    #appanel button { cursor: pointer; }`;
+  document.head.appendChild(style);
+  document.body.appendChild(panel);
+  const $ = s => panel.querySelector(s);
+  $("#apserver").value = prefs.server;
+  $("#apname").value = prefs.name;
+  panel.addEventListener("click", e => e.stopPropagation());
+  panel.addEventListener("keydown", e => e.stopPropagation());
+
+  function status(text, level, message = "") {   // level : off | wait | ok | err
+    button.textContent = text;
+    button.classList.toggle("active", level === "ok");
+    button.style.background = level === "wait" ? "#8a6a1c" : level === "err" ? "#7a2a2a" : "";
+    $("#apmsg").textContent = message;
+  }
+
+  let socket = null, retry = null, attempt = 0;
+  function close() {
+    clearTimeout(retry);
+    if (socket) { socket.onopen = socket.onmessage = socket.onclose = null; socket.close(); socket = null; }
+  }
+  function addresses() {
+    const s = prefs.server.trim().replace(/^\/connect\s+/i, "");
+    if (/^wss?:\/\//i.test(s)) return [s];
+    return /^(localhost|127\.0\.0\.1)\b/i.test(s) ? [`ws://${s}`] : [`wss://${s}`, `ws://${s}`];
+  }
+  function connect() {
+    close();
+    const list = addresses();
+    status("Archipelago : connexion…", "wait", "Connexion au serveur…");
+    let opened = false;
+    try { socket = new WebSocket(list[attempt % list.length]); }
+    catch { return status("Archipelago : erreur", "err", "Adresse du serveur illisible."); }
+    socket.onopen = () => { opened = true; };
+    socket.onclose = () => {
+      socket = null;
+      if (!prefs.on) return;
+      if (!opened) attempt++;
+      status("Archipelago : reconnexion…", "wait", "Serveur injoignable : nouvel essai. Vérifie l'adresse et le port.");
+      retry = setTimeout(connect, 3000);
+    };
+    socket.onmessage = e => {
+      let packets;
+      try { packets = JSON.parse(e.data); } catch { return; }
+      packets.forEach(handle);
+    };
+  }
+  const send = packet => socket?.send(JSON.stringify([packet]));
+  function refuse(message) { stop(); status("Archipelago : refusé", "err", message); panel.style.display = "flex"; }
+  function handle(p) {
+    if (p.cmd === "RoomInfo") {
+      itemName = locName = null; received = []; checked = new Set(); last = "";
+      send({ cmd: "Connect", game: "", name: prefs.name, password, uuid: `willxtracker-${page}`,
+        version: { major: 0, minor: 6, build: 0, class: "Version" }, items_handling: 7, tags: ["Tracker"], slot_data: false });
+    } else if (p.cmd === "ConnectionRefused") {
+      const why = (p.errors || []).join(", ");
+      refuse(/Password/.test(why) ? "Mot de passe incorrect." : /Slot/.test(why) ? "Nom de joueur inconnu dans cette partie." : "Connexion refusée : " + why);
+    } else if (p.cmd === "Connected") {
+      game = p.slot_info?.[p.slot]?.game || "";
+      if (adapter.games ? !adapter.games.includes(game) : !adapter.like.test(game))
+        return refuse(`Ce joueur joue à « ${game} », pas au jeu de ce tracker.`);
+      (p.checked_locations || []).forEach(id => checked.add(id));
+      send({ cmd: "GetDataPackage", games: [game] });   // noms des objets et des checks
+    } else if (p.cmd === "DataPackage") {
+      const data = p.data?.games?.[game];
+      if (!data) return refuse("Le serveur n'a pas donné les noms du jeu.");
+      const flip = map => Object.fromEntries(Object.entries(map).map(([n, id]) => [id, n]));
+      itemName = flip(data.item_name_to_id); locName = flip(data.location_name_to_id);
+      status("Archipelago : connecté", "ok", adapter.noChecks ? "Connecté. Les objets se cochent tout seuls."
+        : "Connecté. Les objets et les checks se cochent tout seuls.");
+      panel.style.display = "none";
+      apply();
+    } else if (p.cmd === "ReceivedItems") {
+      if (p.index === 0) received = [];
+      else if (p.index !== received.length) return send({ cmd: "Sync" });
+      received.push(...p.items.map(i => i.item));
+      apply();
+    } else if (p.cmd === "RoomUpdate" && p.checked_locations) {
+      p.checked_locations.forEach(id => checked.add(id));
+      apply();
+    }
+  }
+  function stop() {
+    prefs.on = false; keep(); close();
+    status("Archipelago : OFF", "off");
+  }
+
+  button.addEventListener("click", e => { e.stopPropagation(); panel.style.display = panel.style.display === "flex" ? "none" : "flex"; });
+  $("#apgo").addEventListener("click", () => {
+    prefs.server = $("#apserver").value.trim(); prefs.name = $("#apname").value.trim(); password = $("#appass").value;
+    if (!prefs.server || !prefs.name) { $("#apmsg").textContent = "Il faut le serveur et le nom du joueur."; return; }
+    prefs.on = true; keep(); attempt = 0; connect();
+  });
+  $("#apstop").addEventListener("click", stop);
+  $("#apclose").addEventListener("click", () => { panel.style.display = "none"; });
+
+  window.apFeed = packets => packets.forEach(handle);   // pour les essais
+  status("Archipelago : OFF", "off");
+  if (prefs.on && prefs.server && prefs.name) connect();
+})();

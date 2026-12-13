@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>WillxTracker – TMCR</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Toutes les couleurs viennent de variables : elles sont posées par le JS (menu Thème).
+     Les valeurs ci-dessous = thème « Base » (affichage avant que le JS ne démarre). */
+  :root { --cell: 64px; --gap: 6px;
+    --page: #111111; --hdr-bg: #1b1b24; --hdr-line: #333333; --txt: #ffffff; --accent: #ffd9a8;
+    --btn: #333333; --btn-txt: #dddddd; --btn-line: #555555; --btn-hover: #aa3333; --on: #1f6b57; --on-line: #3fb391; --on-hover: #2a8a70;
+    --sec-line: #000000; --sec-line-w: 2px; --sec-shadow: none;
+    --cell-bg: rgba(0,0,0,.28); --cell-ring: transparent; --cell-hover: rgba(255,255,255,.12);
+    --medal-bg: rgba(0,0,0,.35); --medal-line: rgba(255,255,255,.15);
+    --frame: transparent; --frame-w: 0px; --app-shadow: none; --weave: linear-gradient(transparent, transparent);
+    --items-a: #1c2a3d; --items-b: #141e2c; --equip-a: #1f4a2a; --equip-b: #163520; --quest-a: #3a3a3a; --quest-b: #292929;
+    --songs-a: #2d2540; --songs-b: #201a2d; --ent-a: #4a2a1f; --ent-b: #351e16; --keys-a: #14463f; --keys-b: #0e322c; }
+  * { box-sizing: border-box; user-select: none; -webkit-user-drag: none; }
+  body { margin: 0; background: var(--page); color: #fff; font-family: "Segoe UI", sans-serif; display: flex; justify-content: center; }
+  #app { position: relative; max-width: 100vw; border-left: var(--frame-w) solid var(--frame); border-right: var(--frame-w) solid var(--frame); box-shadow: var(--app-shadow); }
+  header { flex-wrap: wrap; gap: 4px 8px; display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: var(--hdr-bg); border-bottom: var(--sec-line-w) solid var(--hdr-line); color: var(--txt); font-size: 13px; }
+  header button { background: var(--btn); color: var(--btn-txt); border: 1px solid var(--btn-line); border-radius: 4px; padding: 3px 8px; cursor: pointer; }
+  header button:hover { background: var(--btn-hover); }
+  header button.tgl { opacity: .6; }
+  header button.tgl.active { opacity: 1; background: var(--on); border-color: var(--on-line); }
+  header button.tgl:hover { background: var(--on-hover); }
+  .entgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+  .entrow { display: flex; align-items: center; gap: 4px; background: var(--cell-bg); box-shadow: inset 0 0 0 1px var(--cell-ring); border-radius: 6px; padding: 3px 6px; cursor: pointer; font: bold 12px "Segoe UI", sans-serif; }
+  .entrow:hover { background: var(--cell-hover); }
+  .entrow .from { color: var(--accent); min-width: 54px; }
+  .entrow .arrow { opacity: .6; }
+  .entrow .to { margin-left: auto; text-align: right; color: #777; }
+  .entrow .to.set { color: #fff; }
+  section { padding: 10px 14px; border-bottom: var(--sec-line-w) solid var(--sec-line); box-shadow: var(--sec-shadow); }
+  .grid { display: grid; grid-template-columns: repeat(6, var(--cell)); gap: var(--gap); justify-content: center; }
+  .grid.stones { grid-template-columns: repeat(3, var(--cell)); gap: 22px; }
+  .medalbox { margin-top: 6px; padding: 10px 6px 0; background: var(--medal-bg); border: 2px solid var(--medal-line); border-radius: 10px; }
+  #items     { background-image: var(--weave), linear-gradient(var(--items-a), var(--items-b)); }
+  #equip     { background-image: var(--weave), linear-gradient(var(--equip-a), var(--equip-b)); }
+  #quest     { background-image: var(--weave), linear-gradient(var(--quest-a), var(--quest-b)); }
+  #songs     { background-image: var(--weave), linear-gradient(var(--songs-a), var(--songs-b)); }
+  .shopgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .shop { min-width: 0; box-sizing: border-box;background: var(--cell-bg); box-shadow: inset 0 0 0 1px var(--cell-ring); border-radius: 6px; padding: 5px 6px; }
+  .shop .sname { font: bold 12px "Segoe UI", sans-serif; color: var(--accent); margin-bottom: 3px; }
+  .shop .srow { display: flex; gap: 3px; margin-top: 3px; }
+  .shop input { min-width: 0; box-sizing: border-box;background: rgba(0,0,0,.4); color: #fff; border: 1px solid rgba(255,255,255,.18); border-radius: 4px; padding: 2px 5px; font: 12px "Segoe UI", sans-serif; }
+  .shop input:focus { outline: 1px solid var(--accent); }
+  .shop .it { flex: 1 1 0; width: 0; }
+  .shop .pr { flex: 0 0 46px; width: 46px; text-align: right; }
+  .hintgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .hint { min-width: 0; background: var(--cell-bg); box-shadow: inset 0 0 0 1px var(--cell-ring); border-radius: 6px; padding: 5px 6px; }
+  .hint .sname { font: bold 12px "Segoe UI", sans-serif; color: var(--accent); margin-bottom: 3px; }
+  .hint textarea { display: block; width: 100%; height: 96px; resize: vertical; box-sizing: border-box; background: rgba(0,0,0,.4); color: #fff; border: 1px solid rgba(255,255,255,.18); border-radius: 4px; padding: 3px 5px; font: 12px "Segoe UI", sans-serif; user-select: text; }
+  .hint textarea:focus { outline: 1px solid var(--accent); }
+  #hints { background-image: var(--weave), linear-gradient(var(--hint-a), var(--hint-b)); }
+  #dungeons { background-image: var(--weave), linear-gradient(var(--ent-a), var(--ent-b)); }
+  #bugs { background-image: var(--weave), linear-gradient(var(--equip-a), var(--equip-b)); }
+  #portals { background-image: var(--weave), linear-gradient(var(--quest-a), var(--quest-b)); }
+  #shops { background-image: var(--weave), linear-gradient(var(--shop-a), var(--shop-b)); }
+  #entrances { background-image: var(--weave), linear-gradient(var(--ent-a), var(--ent-b)); }
+  #keys      { background-image: var(--weave), linear-gradient(var(--keys-a), var(--keys-b)); }
+  .cell { position: relative; width: var(--cell); height: var(--cell); border-radius: 6px; background: var(--cell-bg); box-shadow: inset 0 0 0 1px var(--cell-ring); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .cell:hover { background: var(--cell-hover); }
+  .cell img { width: 92%; height: 92%; object-fit: contain; pointer-events: none; transition: filter .15s; }
+  .cell.off img { filter: grayscale(1) brightness(.35) contrast(.9); }
+  .cell.gold img { filter: drop-shadow(0 0 5px #ffd54a) saturate(1.3); }
+  .badge { position: absolute; right: 2px; bottom: 0; font: bold 15px/1 "Segoe UI", sans-serif; color: #fff; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; pointer-events: none; }
+  .badge.max { color: #7dff7d; }
+  .gotext { display: none; font: 900 13px/1.05 "Segoe UI", sans-serif; letter-spacing: 1px; text-align: center; color: #9a9a9a; pointer-events: none; }
+  .cell.gomode.off .gotext { display: block; }
+  .cell.gomode.off img { display: none; }
+  .cell.gomode:not(.off) { background: radial-gradient(circle, rgba(255,40,40,.35), rgba(0,0,0,.28) 70%); animation: gobox 1.2s ease-in-out infinite; }
+  .cell.gomode:not(.off) img { width: 100%; height: 100%; }
+  @keyframes gobox { 0%,100% { box-shadow: 0 0 4px 0 rgba(255,40,40,.5); } 50% { box-shadow: 0 0 14px 3px rgba(255,40,40,.95); } }
+  .cell.wide { grid-column: span 2; width: auto; gap: 6px; justify-content: center; }
+  .cell.wide img { width: 56px; height: 56px; }
+  .cell.wide .badge { position: static; font-size: 30px; min-width: 60px; text-align: left; }
+  .chk { position: absolute; top: 1px; right: 1px; width: 20px; height: 20px; border-radius: 50%; background: #1fae4b; border: 2px solid #fff; color: #fff; font: bold 13px/1 "Segoe UI", sans-serif; display: none; align-items: center; justify-content: center; box-shadow: 0 0 4px #000; pointer-events: none; }
+  .cell.rw { margin-bottom: 16px; }
+  /* Nom écrit DANS la case (les écarts entre rangées restent identiques partout) */
+  .cell.cap img { width: 74%; height: 74%; margin-bottom: 13px; }
+  .cell.cap .rwlabel { top: auto; bottom: 1px; margin-top: 0; left: 0; right: 0; font-size: 10px; letter-spacing: 0; }
+  .rwlabel { position: absolute; left: -4px; right: -4px; top: 100%; margin-top: 2px; text-align: center; font: bold 11px/1 "Segoe UI", sans-serif; letter-spacing: .5px; color: var(--txt); text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; pointer-events: none; white-space: nowrap; }
+  .label { position: absolute; left: 0; right: 0; bottom: -1px; text-align: center; font: bold 9px/1 "Segoe UI", sans-serif; color: #ddd; text-shadow: 1px 1px 0 #000; pointer-events: none; }
+  .keyrow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 6px; }
+  .dungeon { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .dungeon .name { font: bold 11px "Segoe UI", sans-serif; letter-spacing: 1px; color: var(--txt); text-shadow: 1px 1px 0 #000; }
+  .dungeon .pair { display: flex; gap: 4px; }
+  .dungeon .cell { width: 52px; height: 52px; }
+  .heartbox { grid-column: span 2; display: flex; gap: var(--gap); }
+  /* ---------- Menu Thème ---------- */
+  #themepanel { display: none; position: absolute; z-index: 60; top: 44px; right: 6px; left: 6px; background: #1d1d22; color: #eee; border: 2px solid #777; border-radius: 10px; padding: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.8); font: 13px "Segoe UI", sans-serif; }
+  #themepanel.open { display: block; }
+  #themepanel h4 { margin: 0 0 6px; font-size: 13px; letter-spacing: .5px; }
+  #themepanel .tabs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+  #themepanel .tabs button { background: #34343c; color: #eee; border: 1px solid #666; border-radius: 6px; padding: 4px 9px; cursor: pointer; }
+  #themepanel .tabs button.sel { background: #2f7d5f; border-color: #8be0b8; font-weight: bold; }
+  #themepanel .note { opacity: .75; font-size: 12px; margin: 4px 0 8px; }
+  #themepanel .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 14px; }
+  #themepanel label.col { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  #themepanel input[type=color] { width: 40px; height: 24px; padding: 0; border: 1px solid #888; border-radius: 4px; background: none; cursor: pointer; }
+  #themepanel .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+  #themepanel .row button.act { background: #34343c; color: #eee; border: 1px solid #666; border-radius: 6px; padding: 3px 9px; cursor: pointer; }
+  #themepanel .row button.act:hover { background: #2a8a70; }
+  #themepanel .custom-only { display: none; }
+  #themepanel.iscustom .custom-only { display: block; }
+  #themepanel.iscustom .preset-only { display: none; }
+  #themepanel .gomodes button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 70px; font-size: 11px; }
+  #themepanel .gomodes img { width: 36px; height: 36px; object-fit: contain; }
+  #themepanel h4.sep { margin-top: 12px; border-top: 1px solid #555; padding-top: 8px; }
+  /* ---------- Déplacement des onglets ---------- */
+  .sechandle { display: none; align-items: center; gap: 6px; margin: -4px -8px 8px; padding: 3px 8px; background: rgba(0,0,0,.55); border-radius: 6px; font: bold 12px "Segoe UI", sans-serif; color: #fff; }
+  .sechandle .grip { cursor: grab; flex: 1; letter-spacing: 1px; }
+  .sechandle .grip:active { cursor: grabbing; }
+  .sechandle button { background: #333; color: #fff; border: 1px solid #777; border-radius: 4px; padding: 0 8px; cursor: pointer; font-size: 13px; }
+  .sechandle button:hover { background: #2a8a70; }
+  body.unlocked .sechandle { display: flex; }
+  body.unlocked section { outline: 2px dashed rgba(255, 215, 120, .85); outline-offset: -4px; }
+  /* Disposition : onglets pleine largeur (centrés) ou côte à côte (2 par rangée) */
+  #app { --base-w: calc(var(--cell) * 6 + var(--gap) * 7 + 28px); display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; width: var(--base-w); }
+  #app.wide2 { width: calc(var(--base-w) * 2 + var(--frame-w) * 2); }
+  #app > header { flex: 0 0 100%; }
+  #app > section { flex: 0 0 100%; max-width: var(--base-w); margin-left: auto; margin-right: auto; }
+  #app > section.side { flex: 0 1 var(--base-w); margin: 0; }
+  /* Côte à côte : 2 colonnes qui s'empilent sans trou (positions calculées par placeSections) */
+  #app.wide2 { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1px; }
+  #app.wide2 > header { grid-column: 1 / -1; }
+  .sechandle .side-only { display: none; }
+  section.side .sechandle .side-only { display: inline-block; }
+  section.dragover-left { box-shadow: inset 6px 0 0 0 #ffd54a; }
+  section.dragover-right { box-shadow: inset -6px 0 0 0 #ffd54a; }
+  section.dragover-top { box-shadow: inset 0 6px 0 0 #ffd54a; }
+  section.dragover-bottom { box-shadow: inset 0 -6px 0 0 #ffd54a; }
+  section.dragging { opacity: .45; }
+  .toast { position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%); background: #000c; padding: 4px 10px; border-radius: 4px; font-size: 12px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  /* La mise à l'échelle est faite par fitToWindow : aucune autre limite de largeur (sinon bandes noires) */
+  html { scrollbar-gutter: stable; }
+  #app { max-width: none; }
+  body.unlocked section { cursor: grab; }
+  body.dragmode, body.dragmode * { cursor: grabbing !important; }
+  section.dragover { box-shadow: inset 0 0 0 6px #ffd54a; }
+  .cell img, #themepanel .gomodes img { image-rendering: auto; }
+  /* Grande Triforce : 8 morceaux (4 colonnes x 2 rangées de triangles) */
+  .triforce { position: relative; width: calc(var(--cell) * 5 + var(--gap) * 4); aspect-ratio: 2 / 1; margin: 0 auto; }
+  .tripiece { position: absolute; width: 25%; height: 50%; cursor: pointer; }
+  .tripiece img { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
+  .tripiece.off img.tri { filter: grayscale(1) brightness(.3); }
+  .tripiece.off img.num { opacity: .55; }
+  .tripiece:hover img.tri { filter: brightness(1.15); }
+  .tripiece.off:hover img.tri { filter: grayscale(1) brightness(.45); }
+  /* Mise en page avec la carte */
+  #app { flex: 0 0 auto; }
+  #app.wide2 > section:not(.side) { width: 100%; }
+  #objsize { white-space: nowrap; }
+  .cell.cap .rwlabel { font-size: 9px; white-space: pre; }
+  .cell.cap .badge { bottom: 11px; }
+  #spawn { background-image: var(--weave), linear-gradient(var(--ent-a), var(--ent-b)); }
+  #g-spawn { display: flex; flex-direction: column; gap: 5px; font: 12px "Segoe UI", sans-serif; color: var(--txt); }
+  #g-spawn .row { display: flex; gap: 6px; align-items: center; }
+  #g-spawn b { width: 62px; flex: 0 0 auto; }
+  #g-spawn select, #g-spawn input, #g-spawn button { background: var(--btn); color: var(--btn-txt); border: 1px solid var(--btn-line); border-radius: 4px; font: inherit; padding: 2px 4px; }
+  #g-spawn select, #g-spawn input { flex: 1; min-width: 0; }
+  #g-spawn button { cursor: pointer; }
+  #g-spawn button:disabled { opacity: .4; cursor: default; }
+  #tp-info:empty { display: none; }
+  .keyboxes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .keybox { border: 1px solid var(--cell-ring); border-radius: 8px; padding: 4px 6px 6px; background: #0003; }
+  .keybox h5 { margin: 0 0 4px; text-align: center; font: bold 11px "Segoe UI", sans-serif; letter-spacing: 1px; color: var(--txt); }
+  .keybox > div { display: flex; gap: 4px; }
+  #g-items, #g-dungeons, #g-extra { display: grid; gap: 2px; width: 100%; box-sizing: border-box; }
+  #g-items { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  #g-dungeons { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  #g-extra { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  #dungeons { background-image: var(--weave), linear-gradient(var(--keys-a), var(--keys-b)); }
+  #g-items .cell, #g-dungeons .cell, #g-extra .cell, #g-shuffle .cell { width: auto; height: auto; aspect-ratio: 1; }
+  .cell img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+  .cell .over[hidden] { display: none; }
+  .cell.hole { visibility: hidden; pointer-events: none; }
+  .cell .badge { font-size: 11px; }
+  .shufflebox { margin-top: 6px; }
+  .shufflebox h5 { margin: 0 0 3px; text-align: center; font: bold 10px "Segoe UI", sans-serif; letter-spacing: 1px; color: var(--txt); }
+  #g-shuffle { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; width: 100%; }
+  #g-shuffle .cell { aspect-ratio: 4 / 1; overflow: hidden; }
+  #g-shuffle .cell img { object-fit: cover; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <span title="clic gauche +, clic droit −"><button id="home" title="Revenir au choix du jeu" onclick="location.href='index.html'">◀ Autre tracker</button> <b>WillxTracker</b> · TMCR</span>
+    <span><button id="auto" title="Coche tout seul ce que tu obtiens dans BizHawk (script lua/tmcr_autotracker.lua)">Auto-tracking : OFF</button> <button id="togglemap" class="tgl" title="Afficher / masquer le Map-tracker">Map-tracker</button> <button id="toggledungeons" class="tgl" title="Afficher / masquer les clés, cartes et boss de donjon">Donjons</button> <button id="toggleextra" class="tgl" title="Afficher / masquer les capacités et Kinstones">Capacités</button> <button id="toggleshuffle" class="tgl" title="Afficher / masquer le mélange des donjons">Donjons ER</button> <button id="togglehint" class="tgl" title="Afficher / masquer Hint (notes)">Hint</button> <button id="lock" title="Verrouiller / déverrouiller le déplacement des onglets">🔒</button> <button id="resetorder" title="Remettre les onglets dans l'ordre d'origine" style="display:none">Ordre initial</button> <button id="theme" title="Thèmes et couleurs">Thème</button> <button id="reset">Reset</button> <span id="objsize" title="Taille des cases d'objets">Objets <button data-obj="-5">−</button> <b></b> <button data-obj="5">+</button></span></span>
+  </header>
+  <div id="themepanel"></div>
+  <section id="items"><div class="grid" id="g-items"></div></section>
+  <section id="dungeons"><div class="grid" id="g-dungeons"></div></section>
+  <section id="extra"><div class="grid" id="g-extra"></div></section>
+  <section id="shuffle"><div class="shufflebox"><h5>DONJONS : OÙ SONT LES PRISONNIERS DE CHAQUE EMPLACEMENT ?</h5><div id="g-shuffle"></div></div></section>
+  <section id="hints"><div class="hintgrid" id="g-hint"></div></section>
+</div>
+<section id="map"><div id="mapview"></div></section>
+<div class="toast" id="toast"></div>
+
+<script src="tm_data.js"></script>
+<script src="tm_logic.js"></script>
+<script src="tm_autotrack.js"></script>
+<script>
+const IMG = f => "items/tmcr/" + f.replace(/^images\//, "");
+const ITEMS = Object.fromEntries(TMDATA.items.map(d => [d.id, d]));
+const BYCODE = {};   // code -> objet qui le fournit en premier
+TMDATA.items.forEach(d => [...(d.codes || []), ...(d.stages || []).flatMap(s => s.codes), ...(d.always || [])].forEach(c => { BYCODE[c] ??= d.id; }));
+// ---------- État ----------
+const KEY = "willxtracker.tmcr.v1";
+let state = {};
+try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { state = {}; }
+let codesCache = null;
+const save = () => { codesCache = null; localStorage.setItem(KEY, JSON.stringify(state)); };
+
+// pierres de Kinstone : leur total change quand les formes sont regroupées
+const KIN_GROUP = { clouds: "gold", falls: "gold", wilds: "gold", blueL: "blue", blueS: "blue", redE: "red", redV: "red", redW: "red", greenG: "green", greenC: "green", greenP: "green" };
+function maxCount(d) {
+  const g = KIN_GROUP[d.id];
+  if (!g || !(codes()[`fusion${g}combined`] > 0)) return d.max;
+  const rem = n => (codes()[`fusion${n}_removed`] > 0 ? 1 : 0);
+  if (d.id === "redW") return 24 - rem("blue") - rem("gold");
+  if (d.id === "greenC") return 49 - 2 * rem("blue") - 3 * rem("gold") - 3 * (rem("gold") && rem("red"));
+  return d.combinedMax;
+}
+const maxOf = d => d.k === "c" ? maxCount(d) : d.k === "p" ? (d.off ? d.stages.length : d.stages.length - 1) : 1;
+const initOf = d => d.k === "p" ? (d.off ? (d.on ? d.init + 1 : 0) : d.init) : d.k === "c" ? d.init : (d.on ? 1 : 0);
+const get = id => state[id] ?? initOf(ITEMS[id]);
+const put = (id, v) => { if (v === initOf(ITEMS[id])) delete state[id]; else state[id] = v; };
+
+// ----- codes fournis par les objets (ce que la logique du paquet lit) -----
+function computeCodes() {
+  const c = {};
+  const add = (list, n = 1) => list.forEach(x => { c[x] = (c[x] || 0) + n; });
+  const kin = [];
+  for (const d of TMDATA.items) {
+    const v = get(d.id);
+    if (d.k === "t") { if (v) add(d.codes); }
+    else if (d.k === "b") { if (state[d.id]) add(d.codes); }
+    else if (d.k === "c") { if (KIN_GROUP[d.id]) kin.push(d); else if (v > 0) add(d.codes, v); }
+    else if (d.k === "p") {
+      if (d.always) add(d.always);
+      const idx = d.off ? v - 1 : v;
+      if (idx >= 0) for (let k = idx; k >= 0; k--) { add(d.stages[k].codes); if (!d.stages[k].inherit) break; }
+    }
+  }
+  codesCache = c;
+  kin.forEach(d => { const n = Math.min(get(d.id), maxCount(d)); if (n > 0) add(d.codes, n); });
+  return c;
+}
+const codes = () => codesCache || computeCodes();
+
+const CELLS = [];   // toutes les cases : de quoi les redessiner quand un réglage change
+const refreshAll = () => CELLS.forEach(u => u());
+
+function stepItem(id, dir) {
+  const d = ITEMS[id], v = get(id), max = maxOf(d);
+  let n;
+  if (d.k === "c") n = Math.max(d.min, Math.min(max, v + dir));
+  else if (d.k === "p") n = dir > 0 ? (v >= max ? (d.loop === false ? max : 0) : v + 1) : (v <= 0 ? (d.loop === false ? 0 : max) : v - 1);
+  else n = v ? 0 : 1;
+  put(id, n);
+}
+function stageImg(d) {
+  if (d.k === "t") return d.plain && !get(d.id) ? d.imgOff : d.img;
+  if (d.k === "c") return d.img;
+  const v = get(d.id);
+  return d.stages[d.off ? Math.max(0, v - 1) : v].img;
+}
+
+function makeCell(id) {
+  const d = ITEMS[id];
+  const el = document.createElement("div");
+  el.className = "cell";
+  el.innerHTML = `<img class="base" draggable="false" alt=""><img class="over" draggable="false" alt="" hidden><span class="badge"></span>`;
+  const img = el.querySelector(".base"), over = el.querySelector(".over"), badge = el.querySelector(".badge");
+  // Go Mode : image classique du tracker (items/Go_Mode.gif), allumée en rouge quand elle est cochée
+  const isGo = id === "gomode";
+  if (isGo) { el.classList.add("gomode"); el.insertAdjacentHTML("beforeend", `<span class="gotext">GO<br>MODE</span>`); }
+  const setSrc = (im, f) => { const u = isGo && im === img ? goSrc() : IMG(f); if (im.getAttribute("src") !== u) im.src = u; };
+  let hide = false;
+  const update = () => {
+    let on = true, text = "", title = d.name;
+    if (d.k === "x") {
+      const l = get(BYCODE[d.left]) > 0, r = get(BYCODE[d.right]) > 0;
+      const pic = d.images.find(i => i.l === l && i.r === r) || d.images[0];
+      setSrc(img, pic.img); on = l || r;
+    } else if (d.k === "b") {
+      const base = ITEMS[BYCODE[d.base]], badgeOn = !!state[id];
+      setSrc(img, stageImg(base)); setSrc(over, d.img);
+      over.hidden = !badgeOn; on = get(base.id) > 0;
+      if (base.k === "c" && get(base.id)) text = get(base.id);
+    } else if (d.k === "k") {
+      setSrc(img, d.img); const n = get("figurine_option"); title = `${d.name} (figurines : ${n}/136)`;
+    } else {
+      setSrc(img, stageImg(d));
+      const v = get(id);
+      on = d.k === "p" && !d.off ? !d.stages[v].dis : v > 0;   // une étape « @disabled » du pack s'affiche éteinte
+      if (d.k === "c") {
+        const max = maxOf(d);
+        text = v || ""; badge.classList.toggle("max", v > 0 && v >= max);
+        title += ` : ${v}/${max}`;
+        hide = KIN_GROUP[id] && max === 0;
+      }
+      if (d.k === "p" && d.stages.length > 1 && (!d.off || v)) title += ` — étape ${(d.off ? v : v + 1)}/${d.stages.length}`;
+    }
+    // épées : soit la progressive, soit les cinq séparées, selon l'option du paquet
+    const prog = codes().progressiveitems > 0;
+    if (id === "sword0") hide = !prog;
+    else if (["smithsword", "greensword", "redsword", "bluesword", "foursword"].includes(id)) hide = prog;
+    el.style.display = hide ? "none" : "";   // la place est reprise par les cases suivantes
+    el.classList.toggle("off", !on);
+    badge.textContent = text;
+    el.title = title;
+  };
+  const act = dir => {
+    if (d.k === "x") put(BYCODE[dir > 0 ? d.left : d.right], get(BYCODE[dir > 0 ? d.left : d.right]) ? 0 : 1);
+    else if (d.k === "b") { if (dir > 0) stepItem(BYCODE[d.base], 1); else { if (state[id]) delete state[id]; else state[id] = 1; } }
+    else if (d.k === "k") { const n = Math.max(0, Math.min(136, get("figurine_option") + dir * d.value)); put("figurine_option", n); }
+    else stepItem(id, dir);
+    save(); refreshAll();
+  };
+  el.addEventListener("click", () => act(+1));
+  el.addEventListener("contextmenu", e => { e.preventDefault(); act(-1); });
+  CELLS.push(update);
+  update();
+  return el;
+}
+
+// objets : la grille du paquet (15 colonnes)
+{
+  const fill = (box, rows, c0, c1) => rows.forEach(row => row.slice(c0, c1).forEach(id => {
+    if (id) box.appendChild(makeCell(id));
+    else { const e = document.createElement("div"); e.className = "cell hole"; box.appendChild(e); }
+  }));
+  // objets (7 colonnes), donjons (8 colonnes : clés, cartes, boss), capacités (les deux dernières lignes)
+  fill(document.getElementById("g-dungeons"), TMDATA.grid.slice(0, 4), 7, 15);
+  // objets : sans trous (les épées inutilisées sont cachées et les cases se resserrent), puis palmes, anneaux, Carlov, noix, clés et les 3 Kinstones dorées
+  // disposition du pack ; les 3 Kinstones dorées prennent les places vides à côté du portefeuille
+  // (les 5 épées séparées, rarement utilisées, vont en fin de liste)
+  const SWORDS = TMDATA.grid[0].slice(0, 5);
+  const row0 = [null, null, "clouds", "wilds", "falls", TMDATA.grid[0][5], TMDATA.grid[0][6]];
+  const items = [...row0, ...TMDATA.grid.slice(1, 4).flatMap(r => r.slice(0, 7)), ...TMDATA.grid[4].slice(0, 5), ...SWORDS];
+  const itemsBox = document.getElementById("g-items");
+  items.forEach(id => {
+    if (id) itemsBox.appendChild(makeCell(id));
+    else { const e = document.createElement("div"); e.className = "cell hole"; itemsBox.appendChild(e); }
+  });
+  // capacités : les techniques ensemble (2 lignes de 6, avec les parchemins), puis les Kinstones par couleur
+  const extra = ["spinattack", "fastspin", "fastsplit", "greatspin", "longspin", "perilbeam", "swordbeam", "rockbreaker", "dashattack", "downthrust", "rollattack", "scrolls",
+    "redW", "redV", "redE", "blueL", "blueS", null, "greenC", "greenG", "greenP"].map(c => c && (ITEMS[c] ? c : BYCODE[c]));
+  const extraBox = document.getElementById("g-extra");
+  extra.forEach(id => {
+    if (id) extraBox.appendChild(makeCell(id));
+    else { const e = document.createElement("div"); e.className = "cell hole"; extraBox.appendChild(e); }
+  });
+  const sh = document.getElementById("g-shuffle");
+  TMDATA.shuffle.flat().filter(Boolean).forEach(id => sh.appendChild(makeCell(id)));
+}
+
+// Onglet optionnel (préférence gardée séparément du Reset)
+function optionalSection(sectionId, btnId, prefKey, defaultShown) {
+  const sec = document.getElementById(sectionId), btn = document.getElementById(btnId);
+  const apply = show => {
+    sec.style.display = show ? "" : "none";
+    btn.classList.toggle("active", show);
+    localStorage.setItem(prefKey, show ? "1" : "0");
+    try { updateLayout(); } catch {}   // pas encore initialisé au démarrage : applyOrder() s'en charge
+  };
+  const saved = localStorage.getItem(prefKey);
+  apply(saved === null ? defaultShown : saved === "1");
+  btn.addEventListener("click", () => apply(sec.style.display === "none"));
+}
+// ---------- Thèmes : Base, Remake, 3 personnalisés (sauvegardés) ----------
+const hex2rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const rgb2hex = c => "#" + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+const darken = (h, f) => rgb2hex(hex2rgb(h).map(v => v * f));
+const mixHex = (a, b, t) => { const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x.map((v, i) => v + (y[i] - v) * t)); };
+const rgba = (h, a) => `rgba(${hex2rgb(h).join(",")},${a})`;
+
+const THEME_FIELDS = [
+  ["page", "Fond de page"], ["hdr", "En-tête"], ["btn", "Boutons"], ["txt", "Texte"], ["border", "Bordures"],
+  ["items", "Objets"], ["hint", "Hint"],
+];
+const PRESETS = {
+  base: { name: "Base", page: "#111111", hdr: "#1b1b24", btn: "#333333", txt: "#ffffff", border: "#000000",
+    items: "#1c2a3d", equip: "#1f4a2a", quest: "#3a3a3a", songs: "#2d2540", ent: "#4a2a1f", shop: "#3d3a1a", hint: "#3a2440", keys: "#14463f",
+    fancy: false, accent: "#ffd9a8", btnTxt: "#dddddd", btnLine: "#555555", btnHover: "#aa3333", hdrLine: "#333333" },
+  remake: { name: "Remake", page: "#140a05", hdr: "#4a2812", btn: "#5a3416", txt: "#f6e3b4", border: "#c9973a",
+    items: "#35502c", equip: "#7a4420", quest: "#35565a", songs: "#7d2820", ent: "#8a6828", shop: "#5a4a22", hint: "#4e2e45", keys: "#45201a",
+    fancy: true, accent: "#f6d58a", btnTxt: "#f3dfb2", btnLine: "#c9973a", btnHover: "#8e2b1e", on: "#6b7a2a", onLine: "#d9c46a", hdrLine: "#c9973a" },
+};
+const CUSTOM_IDS = ["c1", "c2", "c3"];
+const THEME_PREF = "willxtracker.tmcr.theme2", CUSTOM_PREF = "willxtracker.tmcr.customs";
+const pickColors = t => { const o = { fancy: !!t.fancy }; THEME_FIELDS.forEach(([k]) => o[k] = t[k]); return o; };
+
+let customs = {};
+try { customs = JSON.parse(localStorage.getItem(CUSTOM_PREF)) || {}; } catch { customs = {}; }
+CUSTOM_IDS.forEach(id => { customs[id] = { ...pickColors(PRESETS.base), ...(customs[id] || {}) }; });
+
+let activeTheme = localStorage.getItem(THEME_PREF);
+if (!activeTheme) {   // reprise de l'ancien réglage (classique / tapisserie)
+  activeTheme = "base";
+}
+const themeData = id => PRESETS[id] || customs[id] || PRESETS.base;
+
+function paintTheme(t) {
+  const s = document.documentElement.style, fancy = !!t.fancy;
+  const set = (k, v) => s.setProperty(k, v);
+  set("--page", t.page);
+  set("--hdr-bg", fancy ? `linear-gradient(${t.hdr}, ${darken(t.hdr, .62)})` : t.hdr);
+  set("--hdr-line", t.hdrLine || t.border);
+  set("--txt", t.txt);
+  set("--accent", t.accent || t.txt);
+  set("--btn", t.btn);
+  set("--btn-txt", t.btnTxt || t.txt);
+  set("--btn-line", t.btnLine || mixHex(t.btn, "#ffffff", .3));
+  set("--btn-hover", t.btnHover || mixHex(t.btn, "#ffffff", .25));
+  set("--on", t.on || "#1f6b57"); set("--on-line", t.onLine || "#3fb391"); set("--on-hover", "#2a8a70");
+  set("--sec-line", t.border); set("--sec-line-w", fancy ? "3px" : "2px");
+  set("--sec-shadow", fancy ? "inset 0 0 22px rgba(0,0,0,.45)" : "none");
+  set("--cell-bg", fancy ? "rgba(0,0,0,.38)" : "rgba(0,0,0,.28)");
+  set("--cell-ring", fancy ? rgba(t.border, .38) : "transparent");
+  set("--cell-hover", fancy ? "rgba(255,215,130,.16)" : "rgba(255,255,255,.12)");
+  set("--medal-bg", fancy ? "rgba(0,0,0,.45)" : "rgba(0,0,0,.35)");
+  set("--medal-line", fancy ? t.border : "rgba(255,255,255,.15)");
+  set("--frame", fancy ? darken(t.border, .68) : "transparent"); set("--frame-w", fancy ? "5px" : "0px");
+  set("--app-shadow", fancy ? "0 0 0 1px rgba(0,0,0,.6), 0 0 24px rgba(0,0,0,.8)" : "none");
+  set("--weave", fancy ? "repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 2px, transparent 2px 4px), repeating-linear-gradient(90deg, rgba(0,0,0,.06) 0 2px, transparent 2px 4px)" : "linear-gradient(transparent, transparent)");
+  [["items", "items"], ["equip", "equip"], ["quest", "quest"], ["songs", "songs"], ["ent", "ent"], ["shop", "shop"], ["hint", "hint"], ["keys", "keys"]].forEach(([k, v]) => {
+    const c = t[k] || PRESETS.base[k] || "#333333";   // couleur absente d'un thème personnalisé
+    set(`--${v}-a`, c); set(`--${v}-b`, darken(c, .7));
+  });
+}
+
+
+// ---------- Image du Go Mode (choisie dans le menu Thème) ----------
+function goSrc() {   // image affichée sur la case Go Mode
+  const c = localStorage.getItem("willxtracker.tmcr.gomode") || "items/Go_Mode.gif";
+  return c === "custom" ? (localStorage.getItem("willxtracker.tmcr.gomodeimg") || "items/Go_Mode.gif") : c;
+}
+const GOMODES = [["Classique", "items/Go_Mode.gif"]];
+function applyGomode(choice) {
+  const custom = localStorage.getItem("willxtracker.tmcr.gomodeimg");
+  const ok = GOMODES.some(([, f]) => f === choice) || (choice === "custom" && custom);
+  localStorage.setItem("willxtracker.tmcr.gomode", ok ? choice : "items/Go_Mode.gif");
+  const im = document.querySelector(".cell.gomode img.base"); if (im) im.src = goSrc();
+}
+function gomodeHtml() {
+  const custom = localStorage.getItem("willxtracker.tmcr.gomodeimg"), cur = localStorage.getItem("willxtracker.tmcr.gomode") || "items/Go_Mode.gif";
+  const list = [...GOMODES, ...(custom ? [["Mon image", "custom"]] : [])];
+  return `<h4 class="sep">Go Mode</h4><div class="tabs gomodes">${list.map(([n, f]) =>
+    `<button data-go="${f}" class="${f === cur ? "sel" : ""}"><img src="${f === "custom" ? custom : f}" alt="">${n}</button>`).join("")}</div>
+    <div class="row">Importer mon image : <input type="file" accept="image/*" data-gofile></div>`;
+}
+function importGomode(file) {   // image réduite à 128 px (les GIF sont gardés tels quels pour rester animés)
+  const reader = new FileReader();
+  reader.onload = () => {
+    const store = url => { try { localStorage.setItem("willxtracker.tmcr.gomodeimg", url); } catch { alert("Image trop lourde : choisis-en une plus petite."); return; } applyGomode("custom"); renderPanel(); };
+    if (file.type === "image/gif") return store(reader.result);
+    const im = new Image();
+    im.onload = () => {
+      const s = Math.min(1, 128 / Math.max(im.width, im.height)), c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s));
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); store(c.toDataURL("image/png"));
+    };
+    im.onerror = () => alert("Ce fichier n'est pas une image lisible.");
+    im.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+const panel = document.getElementById("themepanel");
+function renderPanel() {
+  const isCustom = CUSTOM_IDS.includes(activeTheme);
+  const t = themeData(activeTheme);
+  panel.className = "open" + (isCustom ? " iscustom" : "");
+  const tabs = [["base", "Base"], ["remake", "Remake"], ...CUSTOM_IDS.map((id, i) => [id, "Custom " + (i + 1)])];
+  panel.innerHTML = `
+    <h4>Thème</h4>
+    <div class="tabs">${tabs.map(([id, n]) => `<button data-t="${id}" class="${id === activeTheme ? "sel" : ""}">${n}</button>`).join("")}</div>
+    <div class="note preset-only">Thème prédéfini : choisis un « Custom » pour changer les couleurs toi-même.</div>
+    <div class="custom-only">
+      <div class="cols">${THEME_FIELDS.map(([k, n]) => `<label class="col">${n}<input type="color" data-k="${k}" value="${t[k]}"></label>`).join("")}
+        <label class="col">Cadre &amp; texture<input type="checkbox" data-fancy ${t.fancy ? "checked" : ""}></label></div>
+      <div class="row"><span style="opacity:.7">Partir de :</span>
+        <button class="act" data-copy="base">Base</button><button class="act" data-copy="remake">Remake</button>
+        <button class="act" data-copy="${activeTheme}" style="display:none"></button></div>
+      <div class="note">Les changements s'appliquent tout de suite et sont enregistrés automatiquement.</div>
+    </div>
+    ${gomodeHtml()}
+    <div class="row"><button class="act" data-close>Fermer</button></div>`;
+}
+function selectTheme(id) {
+  activeTheme = id; localStorage.setItem(THEME_PREF, id);
+  paintTheme(themeData(id));
+  if (panel.classList.contains("open")) renderPanel();
+}
+panel.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.go) { applyGomode(b.dataset.go); renderPanel(); }
+  else if (b.dataset.t) selectTheme(b.dataset.t);
+  else if (b.dataset.close !== undefined) panel.className = "";
+  else if (b.dataset.copy && CUSTOM_IDS.includes(activeTheme)) {
+    customs[activeTheme] = pickColors(PRESETS[b.dataset.copy]);
+    localStorage.setItem(CUSTOM_PREF, JSON.stringify(customs));
+    paintTheme(customs[activeTheme]); renderPanel();
+  }
+});
+panel.addEventListener("change", e => { if (e.target.hasAttribute("data-gofile") && e.target.files[0]) importGomode(e.target.files[0]); });
+panel.addEventListener("input", e => {
+  if (!CUSTOM_IDS.includes(activeTheme)) return;
+  const c = customs[activeTheme];
+  if (e.target.dataset.k) c[e.target.dataset.k] = e.target.value;
+  else if (e.target.hasAttribute("data-fancy")) c.fancy = e.target.checked;
+  else return;
+  localStorage.setItem(CUSTOM_PREF, JSON.stringify(customs));
+  paintTheme(c);
+});
+paintTheme(themeData(activeTheme));
+document.getElementById("theme").addEventListener("click", () => {
+  if (panel.classList.contains("open")) panel.className = ""; else renderPanel();
+});
+
+optionalSection("dungeons", "toggledungeons", "willxtracker.tmcr.showdungeons", true);
+optionalSection("extra", "toggleextra", "willxtracker.tmcr.showextra", true);
+optionalSection("shuffle", "toggleshuffle", "willxtracker.tmcr.showshuffle", true);
+optionalSection("hints", "togglehint", "willxtracker.tmcr.showhint", true);
+optionalSection("map", "togglemap", "willxtracker.tmcr.showmap", true);
+
+// Hint : 4 zones de notes libres, enregistrées automatiquement
+const HINTS = ["Donjons", "Kinstones", "Fusions", "Autre"];
+const hintEl = document.getElementById("g-hint");
+HINTS.forEach((name, i) => {
+  const box = document.createElement("div");
+  box.className = "hint";
+  box.innerHTML = `<div class="sname"></div><textarea spellcheck="false"></textarea>`;
+  box.firstChild.textContent = name;
+  const ta = box.querySelector("textarea"), k = "hint_" + i;
+  ta.placeholder = "Notes…";
+  ta.value = state[k] || "";
+  ta.addEventListener("input", () => { if (ta.value) state[k] = ta.value; else delete state[k]; save(); });
+  hintEl.appendChild(box);
+});
+
+// ---------- Onglets déplaçables + verrou ----------
+const SECTION_IDS = ["items", "dungeons", "extra", "shuffle", "hints"];
+const SECTION_NAMES = { items: "OBJETS", dungeons: "DONJONS", extra: "CAPACITÉS", shuffle: "DONJONS ER", hints: "HINT" };
+const OPTIONAL_BTN = { dungeons: "toggledungeons", extra: "toggleextra", shuffle: "toggleshuffle", hints: "togglehint" };
+const ORDER_PREF ="willxtracker.tmcr.order", LOCK_PREF = "willxtracker.tmcr.locked";
+const appEl = document.getElementById("app");
+let order = [];
+try { order = JSON.parse(localStorage.getItem(ORDER_PREF)) || []; } catch { order = []; }
+order = order.filter(id => SECTION_IDS.includes(id));
+SECTION_IDS.forEach(id => { if (!order.includes(id)) order.push(id); });
+
+const SIDES_PREF = "willxtracker.tmcr.sides";
+let sides = [];
+try { sides = JSON.parse(localStorage.getItem(SIDES_PREF)) || []; } catch { sides = []; }
+sides = sides.filter(id => SECTION_IDS.includes(id));
+function updateLayout() {
+  let sideCount = 0;
+  SECTION_IDS.forEach(id => {
+    const el = document.getElementById(id), s = sides.includes(id);
+    el.classList.toggle("side", s);
+    if (s && el.style.display !== "none") sideCount++;
+  });
+  appEl.classList.toggle("wide2", sideCount > 1);   // un seul onglet de côté : on reste sur une colonne
+  fitToWindow();
+}
+// Redimensionnement libre : le tracker s'adapte à la place que la carte lui laisse (zoom automatique)
+function fitToWindow() {
+  const prevMax = appEl.style.maxWidth;
+  appEl.style.zoom = 1; appEl.style.maxWidth = "none";
+  window.prepareMap?.();   // carte en haut / en bas : les onglets passent en colonnes
+  placeSections();
+  const natural = appEl.offsetWidth;
+  appEl.style.maxWidth = prevMax;
+  const free = window.placeMap ? window.placeMap() : document.documentElement.clientWidth;
+  const z = Math.max(0.2, Math.min(4, free / natural));
+  appEl.style.zoom = z;
+  appEl.querySelectorAll(":scope > header, :scope > #themepanel").forEach(el => { el.style.zoom = 1 / z; });   // boutons à taille fixe
+  placeSections();
+  window.afterZoom?.();   // la carte prend la hauteur qui reste
+}
+window.addEventListener("resize", fitToWindow);
+function applyOrder() {
+  order.forEach(id => appEl.appendChild(document.getElementById(id)));
+  localStorage.setItem(ORDER_PREF, JSON.stringify(order));
+  updateLayout();
+}
+function toggleSide(id) {
+  sides = sides.includes(id) ? sides.filter(x => x !== id) : [...sides, id];
+  localStorage.setItem(SIDES_PREF, JSON.stringify(sides));
+  updateLayout();
+}
+function moveSection(id, targetId, after) {
+  if (id === targetId) return;
+  order = order.filter(x => x !== id);
+  const i = order.indexOf(targetId);
+  order.splice(after ? i + 1 : i, 0, id);
+  applyOrder();
+}
+function stepSection(id, dir) {
+  // saute les onglets masqués (clés / ER Dungeon cachés)
+  let i = order.indexOf(id) + dir;
+  while (i >= 0 && i < order.length && document.getElementById(order[i]).style.display === "none") i += dir;
+  if (i < 0 || i >= order.length) return;
+  moveSection(id, order[i], dir > 0);
+}
+
+SECTION_IDS.forEach(id => {
+  const sec = document.getElementById(id);
+  const bar = document.createElement("div");
+  bar.className = "sechandle";
+  bar.innerHTML = `<span class="grip" title="Maintenir le clic et glisser pour déplacer cet onglet">⠿ ${SECTION_NAMES[id]}</span><button class="side-only left" title="Déplacer à gauche">◀</button><button class="side-only right" title="Déplacer à droite">▶</button><button class="up" title="Monter">▲</button><button class="down" title="Descendre">▼</button><button class="sidebtn" title="Côte à côte / pleine largeur">◫</button>${OPTIONAL_BTN[id] ? `<button class="hide" title="Retirer cet onglet (le bouton en haut le remet)">✕</button>` : ""}`;
+  sec.insertBefore(bar, sec.firstChild);
+  bar.querySelector(".left").addEventListener("click", () => stepSection(id, -1));
+  bar.querySelector(".right").addEventListener("click", () => stepSection(id, +1));
+  bar.querySelector(".sidebtn").addEventListener("click", () => toggleSide(id));
+  const hideBtn = bar.querySelector(".hide");
+  if (hideBtn) hideBtn.addEventListener("click", () => document.getElementById(OPTIONAL_BTN[id]).click());
+  bar.querySelector(".up").addEventListener("click", () => stepSection(id, -1));
+  bar.querySelector(".down").addEventListener("click", () => stepSection(id, +1));
+});
+applyOrder();
+
+// Déplacement à la souris (cadenas ouvert) : maintenir le clic sur un onglet, le glisser sur un autre, relâcher.
+let drag = null;
+const sectionAt = (x, y) => document.elementFromPoint(x, y)?.closest("#app > section");
+const clearMarks = () => document.querySelectorAll("section").forEach(s => s.classList.remove("dragover", "dragging"));
+function markTarget() {
+  const target = sectionAt(drag.x, drag.y);
+  clearMarks();
+  document.getElementById(drag.id).classList.add("dragging");
+  if (target && target.id !== drag.id) target.classList.add("dragover");
+}
+function autoScroll() {   // près du haut ou du bas de la fenêtre, la page défile
+  if (!drag || !drag.moved) return;
+  const dy = drag.y < 60 ? -14 : drag.y > window.innerHeight - 60 ? 14 : 0;
+  if (dy) { window.scrollBy(0, dy); markTarget(); }
+  requestAnimationFrame(autoScroll);
+}
+function endDrag() {
+  drag = null; clearMarks(); document.body.classList.remove("dragmode");
+}
+appEl.addEventListener("pointerdown", e => {
+  const sec = e.target.closest("#app > section");
+  if (e.button !== 0 || !sec || !document.body.classList.contains("unlocked") || e.target.closest("button, input, textarea")) return;
+  drag = { id: sec.id, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, moved: false };
+});
+window.addEventListener("pointermove", e => {
+  if (!drag) return;
+  drag.x = e.clientX; drag.y = e.clientY;
+  if (!drag.moved) {
+    if (Math.hypot(drag.x - drag.x0, drag.y - drag.y0) < 6) return;   // simple clic : on ne déplace pas
+    drag.moved = true; document.body.classList.add("dragmode"); requestAnimationFrame(autoScroll);
+  }
+  markTarget();
+});
+window.addEventListener("pointerup", e => {
+  if (!drag) return;
+  const { id, moved } = drag, target = moved && sectionAt(e.clientX, e.clientY);
+  endDrag();
+  if (!moved) return;
+  // le relâchement ne doit pas cocher l'objet qui se trouve sous la souris
+  const swallow = ev => { ev.stopPropagation(); ev.preventDefault(); };
+  window.addEventListener("click", swallow, true);
+  setTimeout(() => window.removeEventListener("click", swallow, true), 0);
+  // l'onglet prend la place de celui sur lequel on le lâche
+  if (target && target.id !== id) moveSection(id, target.id, order.indexOf(id) < order.indexOf(target.id));
+});
+window.addEventListener("pointercancel", endDrag);
+// Chaque onglet « côte à côte » va dans la colonne la moins remplie ; un onglet pleine largeur ferme les 2 colonnes.
+function placeSections() {
+  const header = appEl.querySelector(":scope > header");
+  const secs = [...appEl.querySelectorAll(":scope > section")];
+  [header, ...secs].forEach(el => { el.style.gridRow = ""; el.style.gridColumn = ""; el.style.alignSelf = ""; });
+  if (!appEl.classList.contains("wide2") || appEl.classList.contains("strip")) return;
+  const shown = secs.filter(s => s.style.display !== "none");
+  [header, ...shown].forEach(el => el.style.alignSelf = "start");   // pour mesurer la hauteur naturelle
+  const heights = new Map([header, ...shown].map(el => [el, Math.ceil(el.offsetHeight * (+el.style.zoom || 1))]));
+  const place = (el, col, start, span) => { el.style.gridColumn = col; el.style.gridRow = `${start + 1} / span ${span}`; el.style.alignSelf = ""; };
+  place(header, "1 / -1", 0, heights.get(header));
+  let h = [heights.get(header), heights.get(header)], last = [null, null];
+  const close = () => {   // la colonne la plus courte est étirée jusqu'en bas
+    const end = Math.max(...h);
+    last.forEach((item, c) => { if (item && h[c] < end) item.el.style.gridRow = `${item.start + 1} / ${end + 1}`; });
+    h = [end, end]; last = [null, null];
+  };
+  shown.forEach(el => {
+    const size = heights.get(el);
+    if (el.classList.contains("side")) {
+      const c = h[0] <= h[1] + 60 ? 0 : 1;   // à peu près égales : on remplit d'abord à gauche
+      place(el, String(c + 1), h[c], size);
+      last[c] = { el, start: h[c] }; h[c] += size;
+    } else {
+      close();
+      place(el, "1 / -1", h[0], size);
+      h = [h[0] + size, h[0] + size];
+    }
+  });
+  close();
+}
+// Un contenu qui change de hauteur (cadenas, notes agrandies…) relance le placement
+let placing = 0;
+const sizeWatch = new ResizeObserver(() => { cancelAnimationFrame(placing); placing = requestAnimationFrame(fitToWindow); });
+SECTION_IDS.forEach(id => [...document.getElementById(id).children].forEach(child => sizeWatch.observe(child)));
+
+const lockBtn = document.getElementById("lock"), resetOrderBtn = document.getElementById("resetorder");
+function applyLock(locked) {
+  document.body.classList.toggle("unlocked", !locked);
+  lockBtn.textContent = locked ? "🔒" : "🔓 Déplacer";
+  lockBtn.classList.toggle("active", !locked);
+  resetOrderBtn.style.display = locked ? "none" : "";
+  localStorage.setItem(LOCK_PREF, locked ? "1" : "0");
+}
+applyLock(localStorage.getItem(LOCK_PREF) !== "0");   // verrouillé par défaut
+lockBtn.addEventListener("click", () => applyLock(document.body.classList.contains("unlocked")));  // déverrouillé -> verrouille, et inversement
+resetOrderBtn.addEventListener("click", () => { order = [...SECTION_IDS]; sides = []; localStorage.setItem(SIDES_PREF, "[]"); applyOrder(); });
+
+// Reset
+document.getElementById("reset").addEventListener("click", () => {
+  if (!confirm("Tout réinitialiser ?")) return;
+  state = {}; save(); location.reload();
+});
+</script>
+<script src="tm_presets.js"></script>
+<script src="tm_map.js"></script>
+<script src="size_ctrl.js"></script>
+<script>SizeCtrl.init("tmcr");</script>
+<script src="free_layout.js"></script>
+<script>FreeMode.init({ id: "tmcr", container: "#app", drag: "section", fitWidth: true });</script>
+<script src="sec_size.js"></script>
+<script src="ap_tables.js"></script>
+<script src="ap_client.js"></script>
+</body>
+</html>

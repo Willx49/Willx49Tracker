@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>WillxTracker – MMR</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Toutes les couleurs viennent de variables : elles sont posées par le JS (menu Thème).
+     Les valeurs ci-dessous = thème « Base » (affichage avant que le JS ne démarre). */
+  :root { --cell: 64px; --gap: 6px;
+    --page: #111111; --hdr-bg: #1b1b24; --hdr-line: #333333; --txt: #ffffff; --accent: #ffd9a8;
+    --btn: #333333; --btn-txt: #dddddd; --btn-line: #555555; --btn-hover: #aa3333; --on: #1f6b57; --on-line: #3fb391; --on-hover: #2a8a70;
+    --sec-line: #000000; --sec-line-w: 2px; --sec-shadow: none;
+    --cell-bg: rgba(0,0,0,.28); --cell-ring: transparent; --cell-hover: rgba(255,255,255,.12);
+    --medal-bg: rgba(0,0,0,.35); --medal-line: rgba(255,255,255,.15);
+    --frame: transparent; --frame-w: 0px; --app-shadow: none; --weave: linear-gradient(transparent, transparent);
+    --items-a: #1c2a3d; --items-b: #141e2c; --equip-a: #1f4a2a; --equip-b: #163520; --quest-a: #3a3a3a; --quest-b: #292929;
+    --songs-a: #2d2540; --songs-b: #201a2d; --ent-a: #4a2a1f; --ent-b: #351e16; --keys-a: #14463f; --keys-b: #0e322c; --masks-a: #3b1f4a; --masks-b: #2a1635; }
+  * { box-sizing: border-box; user-select: none; -webkit-user-drag: none; }
+  body { margin: 0; background: var(--page); color: #fff; font-family: "Segoe UI", sans-serif; display: flex; justify-content: center; }
+  #app { position: relative; max-width: 100vw; border-left: var(--frame-w) solid var(--frame); border-right: var(--frame-w) solid var(--frame); box-shadow: var(--app-shadow); }
+  header { flex-wrap: wrap; gap: 4px 8px; display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: var(--hdr-bg); border-bottom: var(--sec-line-w) solid var(--hdr-line); color: var(--txt); font-size: 13px; }
+  header button { background: var(--btn); color: var(--btn-txt); border: 1px solid var(--btn-line); border-radius: 4px; padding: 3px 8px; cursor: pointer; }
+  header button:hover { background: var(--btn-hover); }
+  header button.tgl { opacity: .6; }
+  header button.tgl.active { opacity: 1; background: var(--on); border-color: var(--on-line); }
+  header button.tgl:hover { background: var(--on-hover); }
+  .entgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+  .entrow { display: flex; align-items: center; gap: 4px; background: var(--cell-bg); box-shadow: inset 0 0 0 1px var(--cell-ring); border-radius: 6px; padding: 3px 6px; cursor: pointer; font: bold 12px "Segoe UI", sans-serif; }
+  .entrow:hover { background: var(--cell-hover); }
+  .entrow .from { color: var(--accent); min-width: 54px; }
+  .entrow .arrow { opacity: .6; }
+  .entrow .to { margin-left: auto; text-align: right; color: #777; }
+  .entrow .to.set { color: #fff; }
+  section { padding: 10px 14px; border-bottom: var(--sec-line-w) solid var(--sec-line); box-shadow: var(--sec-shadow); }
+  .grid { display: grid; grid-template-columns: repeat(6, var(--cell)); gap: var(--gap); justify-content: center; }
+  .grid.stones { grid-template-columns: repeat(3, var(--cell)); gap: 22px; }
+  .medalbox { margin-top: 6px; padding: 10px 6px 0; background: var(--medal-bg); border: 2px solid var(--medal-line); border-radius: 10px; }
+  #items     { background-image: var(--weave), linear-gradient(var(--items-a), var(--items-b)); }
+  #equip     { background-image: var(--weave), linear-gradient(var(--equip-a), var(--equip-b)); }
+  #quest     { background-image: var(--weave), linear-gradient(var(--quest-a), var(--quest-b)); }
+  #masks     { background-image: var(--weave), linear-gradient(var(--masks-a), var(--masks-b)); }
+  .grid.remains { grid-template-columns: repeat(4, var(--cell)); gap: 16px; }
+  #g-songs { grid-template-columns: repeat(5, var(--cell)); }
+  #songs     { background-image: var(--weave), linear-gradient(var(--songs-a), var(--songs-b)); }
+  .shopgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .shop { min-width: 0; box-sizing: border-box;background: var(--cell-bg); box-shadow: inset 0 0 0 1px var(--cell-ring); border-radius: 6px; padding: 5px 6px; }
+  .shop .sname { font: bold 12px "Segoe UI", sans-serif; color: var(--accent); margin-bottom: 3px; }
+  .shop.tall { grid-row: span 2; }
+  .shop .srow { display: flex; gap: 3px; margin-top: 3px; }
+  .shop input { min-width: 0; box-sizing: border-box;background: rgba(0,0,0,.4); color: #fff; border: 1px solid rgba(255,255,255,.18); border-radius: 4px; padding: 2px 5px; font: 12px "Segoe UI", sans-serif; }
+  .shop input:focus { outline: 1px solid var(--accent); }
+  .shop .it { flex: 1 1 0; width: 0; }
+  .shop .pr { flex: 0 0 46px; width: 46px; text-align: right; }
+  .hintgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .hint { min-width: 0; background: var(--cell-bg); box-shadow: inset 0 0 0 1px var(--cell-ring); border-radius: 6px; padding: 5px 6px; }
+  .hint .sname { font: bold 12px "Segoe UI", sans-serif; color: var(--accent); margin-bottom: 3px; }
+  .hint textarea { display: block; width: 100%; height: 96px; resize: vertical; box-sizing: border-box; background: rgba(0,0,0,.4); color: #fff; border: 1px solid rgba(255,255,255,.18); border-radius: 4px; padding: 3px 5px; font: 12px "Segoe UI", sans-serif; user-select: text; }
+  .hint textarea:focus { outline: 1px solid var(--accent); }
+  #hints { background-image: var(--weave), linear-gradient(var(--hint-a), var(--hint-b)); }
+  #shops { background-image: var(--weave), linear-gradient(var(--shop-a), var(--shop-b)); }
+  #entrances { background-image: var(--weave), linear-gradient(var(--ent-a), var(--ent-b)); }
+  #keys      { background-image: var(--weave), linear-gradient(var(--keys-a), var(--keys-b)); }
+  .cell { position: relative; width: var(--cell); height: var(--cell); border-radius: 6px; background: var(--cell-bg); box-shadow: inset 0 0 0 1px var(--cell-ring); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .cell:hover { background: var(--cell-hover); }
+  .cell img { width: 92%; height: 92%; object-fit: contain; pointer-events: none; transition: filter .15s; }
+  .cell.off img { filter: grayscale(1) brightness(.35) contrast(.9); }
+  .cell.gold img { filter: drop-shadow(0 0 5px #ffd54a) saturate(1.3); }
+  .badge { position: absolute; right: 2px; bottom: 0; font: bold 15px/1 "Segoe UI", sans-serif; color: #fff; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; pointer-events: none; }
+  .badge.max { color: #7dff7d; }
+  .gotext { display: none; font: 900 13px/1.05 "Segoe UI", sans-serif; letter-spacing: 1px; text-align: center; color: #9a9a9a; pointer-events: none; }
+  .cell.gomode.off .gotext { display: block; }
+  .cell.gomode.off img { display: none; }
+  .cell.gomode:not(.off) { background: radial-gradient(circle, rgba(255,40,40,.35), rgba(0,0,0,.28) 70%); animation: gobox 1.2s ease-in-out infinite; }
+  .cell.gomode:not(.off) img { width: 100%; height: 100%; }
+  @keyframes gobox { 0%,100% { box-shadow: 0 0 4px 0 rgba(255,40,40,.5); } 50% { box-shadow: 0 0 14px 3px rgba(255,40,40,.95); } }
+  .cell.cap .badge { bottom: 13px; }
+  .cell.wide { grid-column: span 2; width: auto; gap: 6px; justify-content: center; }
+  .cell.wide img { width: 56px; height: 56px; }
+  .cell.wide .badge { position: static; font-size: 30px; min-width: 60px; text-align: left; }
+  .chk { position: absolute; top: 1px; right: 1px; width: 20px; height: 20px; border-radius: 50%; background: #1fae4b; border: 2px solid #fff; color: #fff; font: bold 13px/1 "Segoe UI", sans-serif; display: none; align-items: center; justify-content: center; box-shadow: 0 0 4px #000; pointer-events: none; }
+  .cell.rw { margin-bottom: 16px; }
+  /* Nom écrit DANS la case (les écarts entre rangées restent identiques partout) */
+  .cell.cap img { width: 74%; height: 74%; margin-bottom: 13px; }
+  .cell.cap .rwlabel { top: auto; bottom: 1px; margin-top: 0; left: 0; right: 0; font-size: 10px; letter-spacing: 0; }
+  .rwlabel { position: absolute; left: -4px; right: -4px; top: 100%; margin-top: 2px; text-align: center; font: bold 11px/1 "Segoe UI", sans-serif; letter-spacing: .5px; color: var(--txt); text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; pointer-events: none; white-space: nowrap; }
+  .label { position: absolute; left: 0; right: 0; bottom: -1px; text-align: center; font: bold 9px/1 "Segoe UI", sans-serif; color: #ddd; text-shadow: 1px 1px 0 #000; pointer-events: none; }
+  .keyrow { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 6px; }
+  .dungeon { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .dungeon .name { font: bold 11px "Segoe UI", sans-serif; letter-spacing: 1px; color: var(--txt); text-shadow: 1px 1px 0 #000; }
+  .dungeon .pair { display: flex; gap: 4px; }
+  .dungeon .cell { width: 52px; height: 52px; }
+  .heartbox { grid-column: span 2; display: flex; gap: var(--gap); }
+  /* ---------- Menu Thème ---------- */
+  #themepanel { display: none; position: absolute; z-index: 60; top: 44px; right: 6px; left: 6px; background: #1d1d22; color: #eee; border: 2px solid #777; border-radius: 10px; padding: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.8); font: 13px "Segoe UI", sans-serif; }
+  #themepanel.open { display: block; }
+  #themepanel h4 { margin: 0 0 6px; font-size: 13px; letter-spacing: .5px; }
+  #themepanel .tabs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+  #themepanel .tabs button { background: #34343c; color: #eee; border: 1px solid #666; border-radius: 6px; padding: 4px 9px; cursor: pointer; }
+  #themepanel .tabs button.sel { background: #2f7d5f; border-color: #8be0b8; font-weight: bold; }
+  #themepanel .note { opacity: .75; font-size: 12px; margin: 4px 0 8px; }
+  #themepanel .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 14px; }
+  #themepanel label.col { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  #themepanel input[type=color] { width: 40px; height: 24px; padding: 0; border: 1px solid #888; border-radius: 4px; background: none; cursor: pointer; }
+  #themepanel .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+  #themepanel .row button.act { background: #34343c; color: #eee; border: 1px solid #666; border-radius: 6px; padding: 3px 9px; cursor: pointer; }
+  #themepanel .row button.act:hover { background: #2a8a70; }
+  #themepanel .custom-only { display: none; }
+  #themepanel.iscustom .custom-only { display: block; }
+  #themepanel.iscustom .preset-only { display: none; }
+  #themepanel .gomodes button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 70px; font-size: 11px; }
+  #themepanel .gomodes img { width: 36px; height: 36px; object-fit: contain; }
+  #themepanel h4.sep { margin-top: 12px; border-top: 1px solid #555; padding-top: 8px; }
+  /* ---------- Déplacement des onglets ---------- */
+  .sechandle { display: none; align-items: center; gap: 6px; margin: -4px -8px 8px; padding: 3px 8px; background: rgba(0,0,0,.55); border-radius: 6px; font: bold 12px "Segoe UI", sans-serif; color: #fff; }
+  .sechandle .grip { cursor: grab; flex: 1; letter-spacing: 1px; }
+  .sechandle .grip:active { cursor: grabbing; }
+  .sechandle button { background: #333; color: #fff; border: 1px solid #777; border-radius: 4px; padding: 0 8px; cursor: pointer; font-size: 13px; }
+  .sechandle button:hover { background: #2a8a70; }
+  body.unlocked .sechandle { display: flex; }
+  body.unlocked section { outline: 2px dashed rgba(255, 215, 120, .85); outline-offset: -4px; }
+  /* Disposition : onglets pleine largeur (centrés) ou côte à côte (2 par rangée) */
+  #app { --base-w: calc(var(--cell) * 6 + var(--gap) * 7 + 28px); display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; width: var(--base-w); }
+  #objsize { white-space: nowrap; }
+  #app.wide2 { width: calc(var(--base-w) * 2 + var(--frame-w) * 2); }
+  #app > header { flex: 0 0 100%; }
+  #app > section { flex: 0 0 100%; max-width: var(--base-w); margin-left: auto; margin-right: auto; }
+  #app > section.side { flex: 0 1 var(--base-w); margin: 0; }
+  /* Côte à côte : 2 colonnes qui s'empilent sans trou (positions calculées par placeSections) */
+  #app.wide2 { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1px; }
+  #app.wide2 > header { grid-column: 1 / -1; }
+  .sechandle .side-only { display: none; }
+  section.side .sechandle .side-only { display: inline-block; }
+  section.dragover-left { box-shadow: inset 6px 0 0 0 #ffd54a; }
+  section.dragover-right { box-shadow: inset -6px 0 0 0 #ffd54a; }
+  section.dragover-top { box-shadow: inset 0 6px 0 0 #ffd54a; }
+  section.dragover-bottom { box-shadow: inset 0 -6px 0 0 #ffd54a; }
+  section.dragging { opacity: .45; }
+  .toast { position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%); background: #000c; padding: 4px 10px; border-radius: 4px; font-size: 12px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  /* La mise à l'échelle est faite par fitToWindow : aucune autre limite de largeur (sinon bandes noires) */
+  html { scrollbar-gutter: stable; }
+  #app { max-width: none; }
+  body.unlocked section { cursor: grab; }
+  body.dragmode, body.dragmode * { cursor: grabbing !important; }
+  section.dragover { box-shadow: inset 0 0 0 6px #ffd54a; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <span title="clic gauche +, clic droit −"><button id="home" title="Revenir au choix du jeu" onclick="location.href='index.html'">◀ Autre tracker</button> <b>WillxTracker</b> · MMR</span>
+    <span><button id="togglemap" class="tgl" title="Afficher / masquer le Map-tracker (carte avec logique)">Map-tracker</button> <button id="togglekeys" class="tgl" title="Afficher / masquer les clés">Clés</button> <button id="toggleshop" class="tgl" title="Afficher / masquer Shop Sanity">Shop Sanity</button> <button id="togglehint" class="tgl" title="Afficher / masquer Hint (notes)">Hint</button> <button id="toggleent"class="tgl" title="Afficher / masquer ER Dungeon (entrées de donjons)">ER Dungeon</button> <button id="auto" class="tgl" title="Auto-tracking (script Lua) : clic pour activer">Auto-tracking : OFF</button> <button id="lock"title="Verrouiller / déverrouiller le déplacement des onglets">🔒</button> <button id="resetorder" title="Remettre les onglets dans l'ordre d'origine" style="display:none">Ordre initial</button> <button id="theme" title="Thèmes et couleurs">Thème</button> <button id="reset">Reset</button></span>
+    <span id="objsize" title="Taille des cases d'objets">Objets <button data-obj="-5">−</button> <b></b> <button data-obj="5">+</button></span>
+  </header>
+  <div id="themepanel"></div>
+  <section id="items"><div class="grid" id="g-items"></div></section>
+  <section id="equip"><div class="grid" id="g-equip"></div></section>
+  <section id="masks"><div class="grid" id="g-masks"></div></section>
+  <section id="quest"><div class="grid remains" id="g-quest"></div></section>
+  <section id="songs"><div class="grid" id="g-songs"></div></section>
+  <section id="entrances"><div class="entgrid" id="g-ent"></div></section>
+  <section id="shops"><div class="shopgrid" id="g-shop"></div></section>
+  <section id="hints"><div class="hintgrid" id="g-hint"></div></section>
+  <section id="keys"><div class="keyrow" id="g-keys"></div></section>
+</div>
+<section id="map"><div id="mapview"></div></section>
+<div class="toast" id="toast"></div>
+
+<script>
+const IMG = f => f.startsWith("data:") ? f : `items/mm/${f}`;
+
+// type "stages": images[] indexés à partir de l'étape 1 (0 = éteint, affiche images[0] assombri)
+// type "count": un seul visuel, compteur 0..max
+const S = (id, name, images, extra = {}) => ({ id, name, type: "stages", images, ...extra });
+
+const C = (id, name, image, max, extra = {}) => ({ id, name, type: "count", image, max, ...extra });
+
+const ITEMS = [
+  S("ocarina", "Ocarina du Temps", ["ocarina_of_time.png"]),
+  S("bow", "Arc du Héros (carquois)", ["heros_bow.png", "heros_bow.png", "heros_bow.png"], {"nums": [30, 40, 50]}),
+  S("fire_arrow", "Flèches de feu", ["fire_arrow.png"]),
+  S("ice_arrow", "Flèches de glace", ["ice_arrow.png"]),
+  S("light_arrow", "Flèches de lumière", ["light_arrow.png"]),
+  S("hookshot", "Grappin", ["hookshot.png"]),
+  S("bombbag", "Sac de bombes", ["bomb_bag_20.png", "bomb_bag_30.png", "bomb_bag_40.png"], {"nums": [20, 30, 40]}),
+  S("bombchu", "Missiles Bombchu", ["bombchu.png"]),
+  S("sticks", "Bâtons Mojo (Deku Sticks)", ["deku_stick.png"]),
+  S("nuts", "Noix Mojo (Deku Nuts)", ["deku_nut.png"]),
+  C("beans", "Haricots magiques", "magic_beans.png", 20),
+  S("keg", "Baril de poudre", ["powder_keg.png"]),
+  S("picto", "Appareil à pictos", ["pictograph_box.png"]),
+  S("lens", "Monocle de Vérité", ["lens_of_truth.png"]),
+  S("gfsword", "Épée de la Grande Fée", ["great_fairys_sword.png"]),
+  C("bottle", "Bouteilles", "empty_bottle.png", 6),
+  S("gold_dust", "Poudre d'or", ["gold_dust.png"]),
+  S("gomode", "Go Mode", ["majora.png"], {"gomode": true}),
+];
+
+const EQUIP = [
+  S("sword", "Épée Kokiri → Rasoir → Dorée", ["kokiri_sword.png", "razor_sword.png", "gilded_sword.png"]),
+  S("shield", "Bouclier du Héros → Miroir", ["heros_shield.png", "mirror_shield.png"]),
+  S("wallet", "Bourse (200 / 500)", ["adults_wallet.png", "giants_wallet.png"], {"nums": [200, 500]}),
+  S("dmagic", "Magie → Double magie", ["magic_1.png", "magic_2.png"], {"goldAt": 2, "caption": "Magie", "captions": ["Magie", "Double magie"], "names": ["Magie", "Double magie"]}),
+  S("ddef", "Double défense", ["double_defense.png"], {"goldAt": 1, "caption": "2× Défense", "zoom": 1}),
+  S("fairy_clocktown", "Fée égarée de Clock Town", ["fairy_clocktown.png"]),
+  S("notebook", "Carnet des Bombers", ["bombers_notebook.png"]),
+  S("moon_tear", "Larme de Lune", ["moons_tear.png"]),
+  S("deed_land", "Titre de propriété (Terre)", ["land_title_deed.png"]),
+  S("deed_swamp", "Titre du Marais", ["swamp_title_deed.png"]),
+  S("deed_mountain", "Titre de la Montagne", ["mountain_title_deed.png"]),
+  S("deed_ocean", "Titre de l'Océan", ["ocean_title_deed.png"]),
+  S("room_key", "Clé de la chambre", ["room_key.png"]),
+  S("letter_mama", "Lettre express pour Maman", ["special_delivery_to_mama.png"]),
+  S("letter_kafei", "Lettre à Kafei", ["letter_to_kafei.png"]),
+  S("pendant", "Pendentif des souvenirs", ["pendant_of_memories.png"]),
+  C("skull_swamp", "Skulltulas du Marais (Maj+clic = ±10)", "skull_swamp.png", 30, {"caption": "Marais"}),
+  C("skull_ocean", "Skulltulas de l'Océan (Maj+clic = ±10)", "skull_ocean.png", 30, {"caption": "Océan"}),
+];
+
+const MASKS = [
+  S("mask_5", "Casquette du Facteur", ["postmans_hat.png"]),
+  S("mask_6", "Masque de Nuit", ["all_night_mask.png"]),
+  S("mask_7", "Masque Explosif", ["blast_mask.png"]),
+  S("mask_8", "Masque de Pierre", ["stone_mask.png"]),
+  S("mask_9", "Masque de la Grande Fée", ["great_fairys_mask.png"]),
+  S("mask_1", "Masque Mojo", ["deku_mask.png"]),
+  S("mask_10", "Masque de Keaton", ["keaton_mask.png"]),
+  S("mask_11", "Masque de Brême", ["bremen_mask.png"]),
+  S("mask_12", "Capuche du Lapin", ["bunny_hood.png"]),
+  S("mask_13", "Masque de Don Gero", ["don_geros_mask.png"]),
+  S("mask_14", "Masque des Odeurs", ["mask_of_scents.png"]),
+  S("mask_2", "Masque Goron", ["goron_mask.png"]),
+  S("mask_15", "Masque de Romani", ["romanis_mask.png"]),
+  S("mask_16", "Masque du Chef de Troupe", ["circus_leaders_mask.png"]),
+  S("mask_17", "Masque de Kafei", ["kafeis_mask.png"]),
+  S("mask_18", "Masque des Amoureux", ["couples_mask.png"]),
+  S("mask_19", "Masque de Vérité", ["mask_of_truth.png"]),
+  S("mask_3", "Masque Zora", ["zora_mask.png"]),
+  S("mask_20", "Masque de Kamaro", ["kamaros_mask.png"]),
+  S("mask_21", "Masque de Gibdo", ["gibdo_mask.png"]),
+  S("mask_22", "Masque de Garo", ["garos_mask.png"]),
+  S("mask_23", "Casque du Capitaine", ["captains_hat.png"]),
+  S("mask_24", "Masque du Géant", ["giants_mask.png"]),
+  S("mask_4", "Masque du Dieu Démon", ["fierce_deitys_mask.png"]),
+];
+
+const QUEST = [
+  S("odolwa", "Restes d'Odolwa", ["odolwas_remains.png"], {"labeled": true}),
+  S("goht", "Restes de Goht", ["gohts_remains.png"], {"labeled": true}),
+  S("gyorg", "Restes de Gyorg", ["gyorgs_remains.png"], {"labeled": true}),
+  S("twinmold", "Restes de Twinmold", ["twinmolds_remains.png"], {"labeled": true}),
+];
+
+// Clic droit sur des restes : change le donjon indiqué dessous
+const TEMPLES = ["", "Free", "Woodfall", "Snowhead", "Great Bay", "Stone Tower"];
+
+const SONGS = [
+  S("time", "Chant du Temps", ["song_of_time_edit.png"]),
+  S("healing", "Chant de l'Apaisement", ["song_of_healing_edit.png"]),
+  S("epona", "Chant d'Epona", ["eponas_song_edit.png"]),
+  S("soaring", "Chant de l'Envol", ["song_of_soaring_edit.png"]),
+  S("storms", "Chant des Tempêtes", ["song_of_storms_edit.png"]),
+  S("sonata", "Sonate de l'Éveil", ["sonata_of_awakening.png"]),
+  S("lullaby", "Berceuse Goron (intro → complète)", ["lullaby_intro_edit.png", "goron_lullaby.png"], {"names": ["Berceuse Goron (intro)", "Berceuse Goron"]}),
+  S("nova", "Bossa Nova des Flots", ["new_wave_bossa_nova.png"]),
+  S("elegy", "Élégie du Vide", ["elegy_of_emptiness.png"]),
+  S("oath", "Ode de l'Appel", ["oath_to_order.png"]),
+];
+
+const DUNGEONS = [
+  {
+    "id": "woodfall",
+    "name": "WOODFALL",
+    "keys": 1,
+    "boss": "boss_key.png",
+    "small": "small_key.png",
+    "fairy": "fairy_woodfall.png"
+  },
+  {
+    "id": "snowhead",
+    "name": "SNOWHEAD",
+    "keys": 3,
+    "boss": "boss_key.png",
+    "small": "small_key.png",
+    "fairy": "fairy_snowhead.png"
+  },
+  {
+    "id": "greatbay",
+    "name": "GREAT BAY",
+    "keys": 1,
+    "boss": "boss_key.png",
+    "small": "small_key.png",
+    "fairy": "fairy_greatbay.png"
+  },
+  {
+    "id": "stonetower",
+    "name": "STONE TOWER",
+    "keys": 4,
+    "boss": "boss_key.png",
+    "small": "small_key.png",
+    "fairy": "fairy_stonetower.png"
+  }
+];
+
+// ---------- État ----------
+const KEY = "willxtracker.mm.v1";
+let state = {};
+try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { state = {}; }
+const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+const get = id => state[id] || 0;
+
+function step(id, max, dir) {
+  const v = get(id);
+  state[id] = dir > 0 ? (v >= max ? 0 : v + 1) : (v <= 0 ? max : v - 1);
+  save();
+}
+
+const CELLS = {};   // id -> { def, max, update }
+
+// ---------- Rendu ----------
+function makeCell(def, render) {
+  const el = document.createElement("div");
+  el.className = "cell";
+  el.title = def.name;
+  const img = document.createElement("img");
+  img.draggable = false;
+  const badge = document.createElement("span");
+  badge.className = "badge";
+  el.append(img, badge);
+  if (def.gomode) {
+    el.classList.add("gomode");
+    const t = document.createElement("span");
+    t.className = "gotext";
+    t.innerHTML = "GO<br>MODE";
+    el.appendChild(t);
+  }
+  const max = def.type === "stages" ? def.images.length : def.max;
+  const update = () => render(def, el, img, badge);
+  if (def.wide) el.classList.add("wide");
+  // Maj + clic = ±10 (compteur large), sans boucler
+  const jump = d => { state[def.id] = Math.max(0, Math.min(max, get(def.id) + d)); save(); update(); };
+  el.addEventListener("click", e => { if (def.max >= 15 && e.shiftKey) jump(+10); else { step(def.id, max, +1); update(); } });
+  if (def.caption) {
+    el.classList.add("cap");
+    const cap = document.createElement("span");
+    cap.className = "rwlabel";
+    cap.textContent = def.caption;
+    el.appendChild(cap);
+  }
+  if (def.labeled) {
+    el.classList.add("rw");
+    const lab = document.createElement("span");
+    lab.className = "rwlabel";
+    el.appendChild(lab);
+    const k = "tmp_" + def.id; // enregistré par nom, pas par position
+    const idx = () => Math.max(0, TEMPLES.indexOf(state[k] || ""));
+    const showLabel = () => { lab.textContent = state[k] || "????"; };
+    const move = d => { const n = TEMPLES.length; state[k] = TEMPLES[(idx() + d + n) % n]; save(); showLabel(); };
+    showLabel();
+    el.addEventListener("contextmenu", e => { e.preventDefault(); move(+1); });
+    el.addEventListener("wheel", e => { e.preventDefault(); move(e.deltaY < 0 ? +1 : -1); }, { passive: false });
+  } else if (def.checkable) {
+    // Clic droit = crochet « j'ai été chercher ce chant » (indépendant du clic gauche)
+    const k = "chk_" + def.id;
+    const mark = document.createElement("span");
+    mark.className = "chk";
+    mark.textContent = "✔";
+    el.appendChild(mark);
+    const showChk = () => { mark.style.display = state[k] ? "flex" : "none"; };
+    showChk();
+    el.addEventListener("contextmenu", e => { e.preventDefault(); state[k] = state[k] ? 0 : 1; save(); showChk(); });
+  } else {
+  el.addEventListener("contextmenu", e => { e.preventDefault(); if (def.max >= 15 && e.shiftKey) jump(-10); else { step(def.id, max, -1); update(); } });
+  el.addEventListener("wheel", e => { if (el.closest("#items, #equip, #masks") && !/^(gs|skull_)/.test(def.id)) return; e.preventDefault(); step(def.id, max, e.deltaY < 0 ? +1 : -1); update(); }, { passive: false });
+  }
+  CELLS[def.id] = { def, max, update };
+  update();
+  return el;
+}
+
+function renderDef(def, el, img, badge) {
+  let v = get(def.id);
+  if (def.type === "stages") {
+    v = Math.min(v, def.images.length); // ancienne sauvegarde trop haute
+    if (get(def.id) !== v) { state[def.id] = v; save(); }
+    const idx = Math.max(0, v - 1);
+    const z = (def.zooms && def.zooms[def.images[idx]]) || def.zoom;
+    const sh = def.shift; // [x%, y%] pour recentrer l'image dans la case
+    img.style.transform = (sh ? `translate(${sh[0]}%, ${sh[1]}%) ` : "") + (z ? `scale(${z})` : "");
+    const fb = def.fallback || (def.fallbacks && def.fallbacks[def.images[idx]]);
+    img.onerror = fb ? () => { img.onerror = null; img.src = fb; } : null;
+    img.src = IMG(def.images[idx]);
+    if (def.names) el.title = def.names[idx];
+    if (def.captions) { const c = el.querySelector(".rwlabel"); if (c) c.textContent = def.captions[idx]; }
+    el.classList.toggle("off", v === 0);
+    el.classList.toggle("gold", !!def.goldAt && v >= def.goldAt);
+    badge.textContent = def.nums && v > 0 ? def.nums[v - 1] : "";
+    badge.classList.toggle("max", !!def.nums && v === def.nums.length);
+  } else {
+    img.src = IMG(def.image);
+    el.classList.toggle("off", v === 0);
+    badge.textContent = v > 0 || def.wide ? v : "";
+    badge.classList.toggle("max", v === def.max);
+  }
+}
+
+function fill(gridId, list) {
+  const g = document.getElementById(gridId);
+  list.forEach(def => g.appendChild(makeCell(def, renderDef)));
+}
+fill("g-items", ITEMS);
+fill("g-equip", EQUIP);
+fill("g-masks", MASKS);
+fill("g-quest", QUEST);   // restes des boss
+SONGS.forEach(d => d.checkable = true);
+fill("g-songs", SONGS);
+
+// Clés
+const keysEl = document.getElementById("g-keys");
+DUNGEONS.forEach(d => {
+  const wrap = document.createElement("div");
+  wrap.className = "dungeon";
+  const pair = document.createElement("div");
+  pair.className = "pair";
+  pair.appendChild(makeCell({ id: "sk_" + d.id, name: `Petites clés – ${d.name}`, type: "count", image: d.small, max: d.keys }, renderDef));
+  if (d.boss) pair.appendChild(makeCell({ id: "bk_" + d.id, name: `Clé du boss – ${d.name}`, type: "stages", images: [d.boss] }, renderDef));
+  pair.appendChild(makeCell({ id: "sf_" + d.id, name: `Fées égarées – ${d.name} (Maj+clic = ±10)`, type: "count", image: d.fairy, max: 15 }, renderDef));
+  const name = document.createElement("div");
+  name.className = "name";
+  name.textContent = d.name;
+  wrap.append(name, pair);
+  keysEl.appendChild(wrap);
+});
+
+// Onglet des clés optionnel (préférence gardée séparément du Reset)
+function optionalSection(sectionId, btnId, prefKey, defaultShown) {
+  const sec = document.getElementById(sectionId), btn = document.getElementById(btnId);
+  const apply = show => {
+    sec.style.display = show ? "" : "none";
+    btn.classList.toggle("active", show);
+    localStorage.setItem(prefKey, show ? "1" : "0");
+    try { updateLayout(); } catch {}   // pas encore initialisé au démarrage : applyOrder() s'en charge
+  };
+  const saved = localStorage.getItem(prefKey);
+  apply(saved === null ? defaultShown : saved === "1");
+  btn.addEventListener("click", () => apply(sec.style.display === "none"));
+}
+// ---------- Thèmes : Base, Remake, 3 personnalisés (sauvegardés) ----------
+const hex2rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const rgb2hex = c => "#" + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+const darken = (h, f) => rgb2hex(hex2rgb(h).map(v => v * f));
+const mixHex = (a, b, t) => { const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x.map((v, i) => v + (y[i] - v) * t)); };
+const rgba = (h, a) => `rgba(${hex2rgb(h).join(",")},${a})`;
+
+const THEME_FIELDS = [
+  ["page", "Fond de page"], ["hdr", "En-tête"], ["btn", "Boutons"], ["txt", "Texte"], ["border", "Bordures"],
+  ["items", "Objets"], ["equip", "Équipement"], ["masks", "Masques"], ["quest", "Restes"], ["songs", "Chants"], ["ent", "ER Dungeon"], ["shop", "Shop Sanity"], ["hint", "Hint"], ["keys", "Clés"],
+];
+const PRESETS = {
+  base: { name: "Base", page: "#111111", hdr: "#1b1b24", btn: "#333333", txt: "#ffffff", border: "#000000",
+    items: "#1c2a3d", equip: "#1f4a2a", masks: "#3b1f4a", quest: "#3a3a3a", songs: "#2d2540", ent: "#4a2a1f", shop: "#3d3a1a", hint: "#3a2440", keys: "#14463f",
+    fancy: false, accent: "#ffd9a8", btnTxt: "#dddddd", btnLine: "#555555", btnHover: "#aa3333", hdrLine: "#333333" },
+  remake: { name: "Remake", page: "#140a05", hdr: "#4a2812", btn: "#5a3416", txt: "#f6e3b4", border: "#c9973a",
+    items: "#35502c", equip: "#7a4420", masks: "#4a2a5e", quest: "#35565a", songs: "#7d2820", ent: "#8a6828", shop: "#5a4a22", hint: "#4e2e45", keys: "#45201a",
+    fancy: true, accent: "#f6d58a", btnTxt: "#f3dfb2", btnLine: "#c9973a", btnHover: "#8e2b1e", on: "#6b7a2a", onLine: "#d9c46a", hdrLine: "#c9973a" },
+};
+const CUSTOM_IDS = ["c1", "c2", "c3"];
+const THEME_PREF = "willxtracker.mm.theme2", CUSTOM_PREF = "willxtracker.mm.customs";
+const pickColors = t => { const o = { fancy: !!t.fancy }; THEME_FIELDS.forEach(([k]) => o[k] = t[k]); return o; };
+
+let customs = {};
+try { customs = JSON.parse(localStorage.getItem(CUSTOM_PREF)) || {}; } catch { customs = {}; }
+CUSTOM_IDS.forEach(id => { customs[id] = { ...pickColors(PRESETS.base), ...(customs[id] || {}) }; });
+
+let activeTheme = localStorage.getItem(THEME_PREF);
+if (!activeTheme) {   // reprise de l'ancien réglage (classique / tapisserie)
+  activeTheme = "base";
+}
+const themeData = id => PRESETS[id] || customs[id] || PRESETS.base;
+
+function paintTheme(t) {
+  const s = document.documentElement.style, fancy = !!t.fancy;
+  const set = (k, v) => s.setProperty(k, v);
+  set("--page", t.page);
+  set("--hdr-bg", fancy ? `linear-gradient(${t.hdr}, ${darken(t.hdr, .62)})` : t.hdr);
+  set("--hdr-line", t.hdrLine || t.border);
+  set("--txt", t.txt);
+  set("--accent", t.accent || t.txt);
+  set("--btn", t.btn);
+  set("--btn-txt", t.btnTxt || t.txt);
+  set("--btn-line", t.btnLine || mixHex(t.btn, "#ffffff", .3));
+  set("--btn-hover", t.btnHover || mixHex(t.btn, "#ffffff", .25));
+  set("--on", t.on || "#1f6b57"); set("--on-line", t.onLine || "#3fb391"); set("--on-hover", "#2a8a70");
+  set("--sec-line", t.border); set("--sec-line-w", fancy ? "3px" : "2px");
+  set("--sec-shadow", fancy ? "inset 0 0 22px rgba(0,0,0,.45)" : "none");
+  set("--cell-bg", fancy ? "rgba(0,0,0,.38)" : "rgba(0,0,0,.28)");
+  set("--cell-ring", fancy ? rgba(t.border, .38) : "transparent");
+  set("--cell-hover", fancy ? "rgba(255,215,130,.16)" : "rgba(255,255,255,.12)");
+  set("--medal-bg", fancy ? "rgba(0,0,0,.45)" : "rgba(0,0,0,.35)");
+  set("--medal-line", fancy ? t.border : "rgba(255,255,255,.15)");
+  set("--frame", fancy ? darken(t.border, .68) : "transparent"); set("--frame-w", fancy ? "5px" : "0px");
+  set("--app-shadow", fancy ? "0 0 0 1px rgba(0,0,0,.6), 0 0 24px rgba(0,0,0,.8)" : "none");
+  set("--weave", fancy ? "repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 2px, transparent 2px 4px), repeating-linear-gradient(90deg, rgba(0,0,0,.06) 0 2px, transparent 2px 4px)" : "linear-gradient(transparent, transparent)");
+  [["items", "items"], ["equip", "equip"], ["masks", "masks"], ["quest", "quest"], ["songs", "songs"], ["ent", "ent"], ["shop", "shop"], ["hint", "hint"], ["keys", "keys"]].forEach(([k, v]) => {
+    set(`--${v}-a`, t[k]); set(`--${v}-b`, darken(t[k], .7));
+  });
+}
+
+// ---------- Image du Go Mode (choisie dans le menu Thème) ----------
+const GOMODES = [["Classique", "../Go_Mode.gif"]];
+const GO_PREF = "willxtracker.mm.gomode", GO_CUSTOM = "willxtracker.mm.gomodeimg";
+const goCustom = () => localStorage.getItem(GO_CUSTOM);
+let goChoice = localStorage.getItem(GO_PREF) || GOMODES[0][1];
+function applyGomode(choice) {
+  const known = GOMODES.some(([, f]) => f === choice) || (choice === "custom" && goCustom());
+  goChoice = known ? choice : GOMODES[0][1];
+  localStorage.setItem(GO_PREF, goChoice);
+  CELLS.gomode.def.images = [goChoice === "custom" ? goCustom() : goChoice];
+  CELLS.gomode.update();
+}
+function gomodeHtml() {
+  const list = [...GOMODES, ...(goCustom() ? [["Mon image", "custom"]] : [])];
+  return `<h4 class="sep">Go Mode</h4><div class="tabs gomodes">${list.map(([n, f]) =>
+      `<button data-go="${f}" class="${f === goChoice ? "sel" : ""}"><img src="${f === "custom" ? goCustom() : IMG(f)}" alt="">${n}</button>`).join("")}</div>
+    <div class="row">Importer mon image : <input type="file" accept="image/*" data-gofile></div>`;
+}
+// Image importée : réduite à 128 px (les GIF sont gardés tels quels pour rester animés)
+function importGomode(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    const store = url => {
+      try { localStorage.setItem(GO_CUSTOM, url); } catch { alert("Image trop lourde : choisis-en une plus petite."); return; }
+      applyGomode("custom"); renderPanel();
+    };
+    if (file.type === "image/gif") return store(reader.result);
+    const im = new Image();
+    im.onload = () => {
+      const s = Math.min(1, 128 / Math.max(im.width, im.height)), c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s));
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      store(c.toDataURL("image/png"));
+    };
+    im.onerror = () => alert("Ce fichier n'est pas une image lisible.");
+    im.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+applyGomode(goChoice);
+
+const panel = document.getElementById("themepanel");
+function renderPanel() {
+  const isCustom = CUSTOM_IDS.includes(activeTheme);
+  const t = themeData(activeTheme);
+  panel.className = "open" + (isCustom ? " iscustom" : "");
+  const tabs = [["base", "Base"], ["remake", "Remake"], ...CUSTOM_IDS.map((id, i) => [id, "Custom " + (i + 1)])];
+  panel.innerHTML = `
+    <h4>Thème</h4>
+    <div class="tabs">${tabs.map(([id, n]) => `<button data-t="${id}" class="${id === activeTheme ? "sel" : ""}">${n}</button>`).join("")}</div>
+    <div class="note preset-only">Thème prédéfini : choisis un « Custom » pour changer les couleurs toi-même.</div>
+    <div class="custom-only">
+      <div class="cols">${THEME_FIELDS.map(([k, n]) => `<label class="col">${n}<input type="color" data-k="${k}" value="${t[k]}"></label>`).join("")}
+        <label class="col">Cadre &amp; texture<input type="checkbox" data-fancy ${t.fancy ? "checked" : ""}></label></div>
+      <div class="row"><span style="opacity:.7">Partir de :</span>
+        <button class="act" data-copy="base">Base</button><button class="act" data-copy="remake">Remake</button>
+        <button class="act" data-copy="${activeTheme}" style="display:none"></button></div>
+      <div class="note">Les changements s'appliquent tout de suite et sont enregistrés automatiquement.</div>
+    </div>
+    ${gomodeHtml()}
+    <div class="row"><button class="act" data-close>Fermer</button></div>`;
+}
+function selectTheme(id) {
+  activeTheme = id; localStorage.setItem(THEME_PREF, id);
+  paintTheme(themeData(id));
+  if (panel.classList.contains("open")) renderPanel();
+}
+panel.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.go) { applyGomode(b.dataset.go); renderPanel(); }
+  else if (b.dataset.t) selectTheme(b.dataset.t);
+  else if (b.dataset.close !== undefined) panel.className = "";
+  else if (b.dataset.copy && CUSTOM_IDS.includes(activeTheme)) {
+    customs[activeTheme] = pickColors(PRESETS[b.dataset.copy]);
+    localStorage.setItem(CUSTOM_PREF, JSON.stringify(customs));
+    paintTheme(customs[activeTheme]); renderPanel();
+  }
+});
+panel.addEventListener("change", e => {
+  if (e.target.hasAttribute("data-gofile") && e.target.files[0]) importGomode(e.target.files[0]);
+});
+panel.addEventListener("input", e => {
+  if (!CUSTOM_IDS.includes(activeTheme)) return;
+  const c = customs[activeTheme];
+  if (e.target.dataset.k) c[e.target.dataset.k] = e.target.value;
+  else if (e.target.hasAttribute("data-fancy")) c.fancy = e.target.checked;
+  else return;
+  localStorage.setItem(CUSTOM_PREF, JSON.stringify(customs));
+  paintTheme(c);
+});
+paintTheme(themeData(activeTheme));
+document.getElementById("theme").addEventListener("click", () => {
+  if (panel.classList.contains("open")) panel.className = ""; else renderPanel();
+});
+
+optionalSection("keys", "togglekeys", "willxtracker.mm.showkeys", true);
+optionalSection("entrances", "toggleent", "willxtracker.mm.showent", true);
+optionalSection("shops", "toggleshop", "willxtracker.mm.showshop", true);
+
+optionalSection("hints", "togglehint", "willxtracker.mm.showhint", true);
+optionalSection("map", "togglemap", "willxtracker.mm.showmap", true);
+
+// Hint : 4 zones de notes libres, enregistrées automatiquement
+const HINTS = ["Way of the Hero", "Foolish", "Gossip Stones", "Autre"];
+const hintEl = document.getElementById("g-hint");
+HINTS.forEach((name, i) => {
+  const box = document.createElement("div");
+  box.className = "hint";
+  box.innerHTML = `<div class="sname"></div><textarea spellcheck="false"></textarea>`;
+  box.firstChild.textContent = name;
+  const ta = box.querySelector("textarea"), k = "hint_" + i;
+  ta.placeholder = "Notes…";
+  ta.value = state[k] || "";
+  ta.addEventListener("input", () => { if (ta.value) state[k] = ta.value; else delete state[k]; save(); });
+  hintEl.appendChild(box);
+});
+
+// Shop Sanity : [boutique, nombre d'objets], notes libres enregistrées
+const SHOPS = [["Trading Post", 8], ["Bomb Shop", 3], ["Potion Shop", 3], ["Goron Shop", 3], ["Zora Shop", 3]];
+const shopEl = document.getElementById("g-shop");
+SHOPS.forEach(([name, count], i) => {
+  const card = document.createElement("div");
+  card.className = count > 4 ? "shop tall" : "shop";
+  card.innerHTML = `<div class="sname"></div>`;
+  card.firstChild.textContent = name;
+  for (let j = 0; j < count; j++) {
+    const row = document.createElement("div");
+    row.className = "srow";
+    row.innerHTML = `<input class="it" type="text" placeholder="Objet ${j + 1}" maxlength="40"><input class="pr" type="text" inputmode="numeric" placeholder="Prix" maxlength="6">`;
+    [["it", "n"], ["pr", "p"]].forEach(([cls, suf]) => {
+      const inp = row.querySelector("." + cls), k = `shop_${i}_${j}_${suf}`;
+      inp.value = state[k] || "";
+      inp.addEventListener("input", () => { if (inp.value) state[k] = inp.value; else delete state[k]; save(); });
+    });
+    card.appendChild(row);
+  }
+  shopEl.appendChild(card);
+});
+
+// Entrées de donjons : clic gauche = destination suivante, clic droit = précédente
+const ENT_FROM = ["Woodfall", "Snowhead", "Great Bay", "Stone Tower"];
+const ENT_TO = ["???", ...ENT_FROM];
+const entEl = document.getElementById("g-ent");
+ENT_FROM.forEach(name => {
+  const k = "ent_" + name;
+  const row = document.createElement("div");
+  row.className = "entrow";
+  row.title = `Entrée ${name} : clic gauche / droit pour changer la destination`;
+  row.innerHTML = `<span class="from">${name}</span><span class="arrow">→</span><span class="to"></span>`;
+  const to = row.querySelector(".to");
+  const show = () => { const v = state[k] || "???"; to.textContent = v; to.classList.toggle("set", v !== "???"); };
+  const move = d => { const n = ENT_TO.length; const i = Math.max(0, ENT_TO.indexOf(state[k] || "???")); state[k] = ENT_TO[(i + d + n) % n]; save(); show(); };
+  row.addEventListener("click", () => move(+1));
+  row.addEventListener("contextmenu", e => { e.preventDefault(); move(-1); });
+  row.addEventListener("wheel", e => { e.preventDefault(); move(e.deltaY < 0 ? +1 : -1); }, { passive: false });
+  show();
+  entEl.appendChild(row);
+});
+
+// ---------- Onglets déplaçables + verrou ----------
+const SECTION_IDS = ["items", "equip", "masks", "quest", "songs", "entrances", "shops", "hints", "keys"];
+const SECTION_NAMES = { items: "OBJETS", equip: "ÉQUIPEMENT", masks: "MASQUES", quest: "RESTES", songs: "CHANTS", entrances: "ER DUNGEON", shops: "SHOP SANITY", hints: "HINT", keys: "CLÉS" };
+const OPTIONAL_BTN = { keys: "togglekeys", entrances: "toggleent", shops: "toggleshop", hints: "togglehint" };
+const ORDER_PREF ="willxtracker.mm.order", LOCK_PREF = "willxtracker.mm.locked";
+const appEl = document.getElementById("app");
+let order = [];
+try { order = JSON.parse(localStorage.getItem(ORDER_PREF)) || []; } catch { order = []; }
+order = order.filter(id => SECTION_IDS.includes(id));
+SECTION_IDS.forEach(id => { if (!order.includes(id)) order.push(id); });
+
+const SIDES_PREF = "willxtracker.mm.sides";
+let sides = [];
+try { sides = JSON.parse(localStorage.getItem(SIDES_PREF)) || []; } catch { sides = []; }
+sides = sides.filter(id => SECTION_IDS.includes(id));
+function updateLayout() {
+  let anySide = false;
+  SECTION_IDS.forEach(id => {
+    const el = document.getElementById(id), s = sides.includes(id);
+    el.classList.toggle("side", s);
+    if (s && el.style.display !== "none") anySide = true;
+  });
+  appEl.classList.toggle("wide2", anySide);
+  fitToWindow();
+}
+// Redimensionnement libre : tout le tracker s'adapte à la largeur de la fenêtre (zoom automatique)
+function fitToWindow() {
+  const prevMax = appEl.style.maxWidth;
+  appEl.style.zoom = 1; appEl.style.maxWidth = "none";
+  window.prepareMap?.();   // carte en haut / en bas : les onglets passent en colonnes
+  placeSections();
+  const natural = appEl.offsetWidth;
+  appEl.style.maxWidth = prevMax;
+  const free = window.placeMap ? window.placeMap() : document.documentElement.clientWidth;
+  const z = Math.max(0.2, Math.min(4, free / natural));
+  appEl.style.zoom = z;
+  appEl.querySelectorAll(":scope > header, :scope > #themepanel").forEach(el => { el.style.zoom = 1 / z; });   // boutons à taille fixe
+  placeSections();
+  window.afterZoom?.();   // la carte prend la hauteur qui reste
+}
+window.addEventListener("resize", fitToWindow);
+function applyOrder() {
+  order.forEach(id => appEl.appendChild(document.getElementById(id)));
+  localStorage.setItem(ORDER_PREF, JSON.stringify(order));
+  updateLayout();
+}
+function toggleSide(id) {
+  sides = sides.includes(id) ? sides.filter(x => x !== id) : [...sides, id];
+  localStorage.setItem(SIDES_PREF, JSON.stringify(sides));
+  updateLayout();
+}
+function moveSection(id, targetId, after) {
+  if (id === targetId) return;
+  order = order.filter(x => x !== id);
+  const i = order.indexOf(targetId);
+  order.splice(after ? i + 1 : i, 0, id);
+  applyOrder();
+}
+function stepSection(id, dir) {
+  // saute les onglets masqués (clés / ER Dungeon cachés)
+  let i = order.indexOf(id) + dir;
+  while (i >= 0 && i < order.length && document.getElementById(order[i]).style.display === "none") i += dir;
+  if (i < 0 || i >= order.length) return;
+  moveSection(id, order[i], dir > 0);
+}
+
+SECTION_IDS.forEach(id => {
+  const sec = document.getElementById(id);
+  const bar = document.createElement("div");
+  bar.className = "sechandle";
+  bar.innerHTML = `<span class="grip" title="Maintenir le clic et glisser pour déplacer cet onglet">⠿ ${SECTION_NAMES[id]}</span><button class="side-only left" title="Déplacer à gauche">◀</button><button class="side-only right" title="Déplacer à droite">▶</button><button class="up" title="Monter">▲</button><button class="down" title="Descendre">▼</button><button class="sidebtn" title="Côte à côte / pleine largeur">◫</button>${OPTIONAL_BTN[id] ? `<button class="hide" title="Retirer cet onglet (le bouton en haut le remet)">✕</button>` : ""}`;
+  sec.insertBefore(bar, sec.firstChild);
+  bar.querySelector(".left").addEventListener("click", () => stepSection(id, -1));
+  bar.querySelector(".right").addEventListener("click", () => stepSection(id, +1));
+  bar.querySelector(".sidebtn").addEventListener("click", () => toggleSide(id));
+  const hideBtn = bar.querySelector(".hide");
+  if (hideBtn) hideBtn.addEventListener("click", () => document.getElementById(OPTIONAL_BTN[id]).click());
+  bar.querySelector(".up").addEventListener("click", () => stepSection(id, -1));
+  bar.querySelector(".down").addEventListener("click", () => stepSection(id, +1));
+});
+applyOrder();
+
+// Déplacement à la souris (cadenas ouvert) : maintenir le clic sur un onglet, le glisser sur un autre, relâcher.
+let drag = null;
+const sectionAt = (x, y) => document.elementFromPoint(x, y)?.closest("#app > section");
+const clearMarks = () => document.querySelectorAll("section").forEach(s => s.classList.remove("dragover", "dragging"));
+function markTarget() {
+  const target = sectionAt(drag.x, drag.y);
+  clearMarks();
+  document.getElementById(drag.id).classList.add("dragging");
+  if (target && target.id !== drag.id) target.classList.add("dragover");
+}
+function autoScroll() {   // près du haut ou du bas de la fenêtre, la page défile
+  if (!drag || !drag.moved) return;
+  const dy = drag.y < 60 ? -14 : drag.y > window.innerHeight - 60 ? 14 : 0;
+  if (dy) { window.scrollBy(0, dy); markTarget(); }
+  requestAnimationFrame(autoScroll);
+}
+function endDrag() {
+  drag = null; clearMarks(); document.body.classList.remove("dragmode");
+}
+appEl.addEventListener("pointerdown", e => {
+  const sec = e.target.closest("#app > section");
+  if (e.button !== 0 || !sec || !document.body.classList.contains("unlocked") || e.target.closest("button, input, textarea")) return;
+  drag = { id: sec.id, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, moved: false };
+});
+window.addEventListener("pointermove", e => {
+  if (!drag) return;
+  drag.x = e.clientX; drag.y = e.clientY;
+  if (!drag.moved) {
+    if (Math.hypot(drag.x - drag.x0, drag.y - drag.y0) < 6) return;   // simple clic : on ne déplace pas
+    drag.moved = true; document.body.classList.add("dragmode"); requestAnimationFrame(autoScroll);
+  }
+  markTarget();
+});
+window.addEventListener("pointerup", e => {
+  if (!drag) return;
+  const { id, moved } = drag, target = moved && sectionAt(e.clientX, e.clientY);
+  endDrag();
+  if (!moved) return;
+  // le relâchement ne doit pas cocher l'objet qui se trouve sous la souris
+  const swallow = ev => { ev.stopPropagation(); ev.preventDefault(); };
+  window.addEventListener("click", swallow, true);
+  setTimeout(() => window.removeEventListener("click", swallow, true), 0);
+  // l'onglet prend la place de celui sur lequel on le lâche
+  if (target && target.id !== id) moveSection(id, target.id, order.indexOf(id) < order.indexOf(target.id));
+});
+window.addEventListener("pointercancel", endDrag);
+// Chaque onglet « côte à côte » va dans la colonne la moins remplie ; un onglet pleine largeur ferme les 2 colonnes.
+function placeSections() {
+  const header = appEl.querySelector(":scope > header");
+  const secs = [...appEl.querySelectorAll(":scope > section")];
+  [header, ...secs].forEach(el => { el.style.gridRow = ""; el.style.gridColumn = ""; el.style.alignSelf = ""; });
+  if (!appEl.classList.contains("wide2")) return;
+  const shown = secs.filter(s => s.style.display !== "none");
+  [header, ...shown].forEach(el => el.style.alignSelf = "start");   // pour mesurer la hauteur naturelle
+  const heights = new Map([header, ...shown].map(el => [el, Math.ceil(el.offsetHeight * (+el.style.zoom || 1))]));
+  const place = (el, col, start, span) => { el.style.gridColumn = col; el.style.gridRow = `${start + 1} / span ${span}`; el.style.alignSelf = ""; };
+  place(header, "1 / -1", 0, heights.get(header));
+  let h = [heights.get(header), heights.get(header)], last = [null, null];
+  const close = () => {   // la colonne la plus courte est étirée jusqu'en bas
+    const end = Math.max(...h);
+    last.forEach((item, c) => { if (item && h[c] < end) item.el.style.gridRow = `${item.start + 1} / ${end + 1}`; });
+    h = [end, end]; last = [null, null];
+  };
+  shown.forEach(el => {
+    const size = heights.get(el);
+    if (el.classList.contains("side")) {
+      const c = h[0] <= h[1] + 60 ? 0 : 1;   // à peu près égales : on remplit d'abord à gauche
+      place(el, String(c + 1), h[c], size);
+      last[c] = { el, start: h[c] }; h[c] += size;
+    } else {
+      close();
+      place(el, "1 / -1", h[0], size);
+      h = [h[0] + size, h[0] + size];
+    }
+  });
+  close();
+}
+// Un contenu qui change de hauteur (cadenas, notes agrandies…) relance le placement
+let placing = 0;
+const sizeWatch = new ResizeObserver(() => { cancelAnimationFrame(placing); placing = requestAnimationFrame(fitToWindow); });
+SECTION_IDS.forEach(id => [...document.getElementById(id).children].forEach(child => sizeWatch.observe(child)));
+
+const lockBtn = document.getElementById("lock"), resetOrderBtn = document.getElementById("resetorder");
+function applyLock(locked) {
+  document.body.classList.toggle("unlocked", !locked);
+  lockBtn.textContent = locked ? "🔒" : "🔓 Déplacer";
+  lockBtn.classList.toggle("active", !locked);
+  resetOrderBtn.style.display = locked ? "none" : "";
+  localStorage.setItem(LOCK_PREF, locked ? "1" : "0");
+}
+applyLock(localStorage.getItem(LOCK_PREF) !== "0");   // verrouillé par défaut
+lockBtn.addEventListener("click", () => applyLock(document.body.classList.contains("unlocked")));  // déverrouillé -> verrouille, et inversement
+resetOrderBtn.addEventListener("click", () => { order = [...SECTION_IDS]; sides = []; localStorage.setItem(SIDES_PREF, "[]"); applyOrder(); });
+
+// ---------- Auto-tracking N64 (BizHawk) via lua/mmr_autotracker.lua ----------
+// Le script Lua écrit la sauvegarde du jeu ; on la relit chaque seconde. Dans Majora's Mask, remonter le temps
+// retire des objets (clés, fées, titres, munitions…) : le tracker ne décoche donc jamais rien tout seul.
+const AUTO_PREF = "willxtracker.mm.auto";
+const autoBtn = document.getElementById("auto");
+const AUTO = { on: false, last: {}, timer: null, busy: false };
+// masque du tracker (mask_N) -> numéro d'objet dans le jeu
+const MASK_ITEMS = [0x32, 0x33, 0x34, 0x35, 0x3E, 0x38, 0x47, 0x45, 0x40, 0x3A, 0x46, 0x39, 0x42, 0x48, 0x3C, 0x3D, 0x37, 0x3F, 0x36, 0x43, 0x41, 0x3B, 0x44, 0x49];
+const TRADE_ITEMS = { moon_tear: 0x28, deed_land: 0x29, deed_swamp: 0x2A, deed_mountain: 0x2B, deed_ocean: 0x2C, room_key: 0x2D, letter_mama: 0x2E, letter_kafei: 0x2F, pendant: 0x30 };
+
+function readGame(hex) {
+  const b = a => parseInt(hex.substr(a * 2, 2), 16);
+  const u16 = a => b(a) * 256 + b(a + 1);
+  const u32 = a => u16(a) * 65536 + u16(a + 2);
+  const on = x => (x ? 1 : 0);
+  const item = slot => b(0x70 + slot), has = slot => on(item(slot) !== 0xFF);
+  const items = Array.from({ length: 48 }, (_, i) => item(i));
+  const equip = u16(0x6C), upg = u32(0xB8), quest = u32(0xBC);
+  const level = (shift, mask) => (upg >>> shift) & mask;
+  const q = bit => (quest >>> bit) & 1;
+  const bottles = items.slice(18, 24);
+  const v = {
+    ocarina: on(item(0) === 0x00), bow: has(1) ? Math.max(1, level(0, 7)) : 0, fire_arrow: has(2), ice_arrow: has(3), light_arrow: has(4),
+    bombbag: level(3, 7), bombchu: has(7), sticks: has(8), nuts: has(9), beans: has(10) ? b(0xA0 + 10) : 0,
+    keg: has(12), picto: has(13), lens: has(14), hookshot: has(15), gfsword: has(16),
+    bottle: bottles.filter(x => x !== 0xFF).length, gold_dust: on(bottles.includes(0x22)),
+    sword: (equip & 0xF) <= 3 ? equip & 0xF : 0, shield: (equip >> 4) & 0xF, wallet: level(12, 3),
+    dmagic: b(0x41) ? 2 : on(b(0x40)), ddef: on(b(0x42)), notebook: q(0x12),
+    skull_swamp: u16(0xE0), skull_ocean: u16(0xE2),
+    odolwa: q(0), goht: q(1), gyorg: q(2), twinmold: q(3),
+    sonata: q(0x06), lullaby: q(0x07) ? 2 : q(0x18), nova: q(0x08), elegy: q(0x09), oath: q(0x0A),
+    time: q(0x0C), healing: q(0x0D), epona: q(0x0E), soaring: q(0x0F), storms: q(0x10),
+  };
+  const masks = items.slice(24);
+  MASK_ITEMS.forEach((code, i) => { v["mask_" + (i + 1)] = on(masks.includes(code)); });
+  Object.entries(TRADE_ITEMS).forEach(([id, code]) => { v[id] = on(items.slice(0, 24).includes(code)); });
+  ["woodfall", "snowhead", "greatbay", "stonetower"].forEach((id, i) => {
+    const keys = b(0xCA + i), fairies = b(0xD4 + i);
+    v["sk_" + id] = keys === 0xFF ? 0 : keys;
+    v["bk_" + id] = b(0xC0 + i) & 1;
+    v["sf_" + id] = fairies === 0xFF ? 0 : fairies;
+  });
+  return v;
+}
+function autoApply(values) {
+  let changed = 0;
+  Object.entries(values).forEach(([id, v]) => {
+    const cell = CELLS[id]; if (!cell) return;
+    const prev = AUTO.last[id];
+    AUTO.last[id] = v;
+    if (v === prev || !v) return;
+    const nv = Math.max(get(id), Math.min(v, cell.max));
+    if (nv === get(id)) return;
+    state[id] = nv;
+    cell.update(); changed++;
+  });
+  if (changed) save();
+}
+function autoStatus(text, level, tip) {   // level : off | ok | wait | err
+  autoBtn.textContent = text;
+  autoBtn.classList.toggle("active", level === "ok");
+  autoBtn.style.opacity = level === "off" ? "" : "1";
+  autoBtn.style.background = level === "wait" ? "#8a6a1c" : level === "err" ? "#7a2a2a" : "";
+  if (tip !== undefined) autoBtn.title = tip;
+}
+async function autoTick() {
+  if (!AUTO.on || AUTO.busy) return;
+  AUTO.busy = true;
+  try {
+    const r = await fetch("mm", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    const s = await r.json();
+    if (!AUTO.on) return;
+    // mode 0 = partie en cours ; la sauvegarde chargée contient « ZELDA3 » à l'adresse 0x24
+    if (!s.fresh) autoStatus("Auto-tracking : ON · script Lua absent", "wait", "Charge lua\\mmr_autotracker.lua dans BizHawk et laisse le jeu tourner.");
+    else if (s.mode !== 0 || s.ram.substr(0x24 * 2, 12) !== "5a454c444133") autoStatus("Auto-tracking : ON · en attente d'une partie", "wait", "Script Lua connecté.");
+    else { autoApply(readGame(s.ram)); window.mmFlagChecks?.(s.ram); autoStatus("Auto-tracking : ON · jeu connecté", "ok", "Clic pour désactiver"); }
+  } catch {
+    if (AUTO.on) autoStatus("Auto-tracking : ON · tracker injoignable", "err", "L'auto-tracking fonctionne dans WillxTracker.exe.");
+  } finally { AUTO.busy = false; }
+}
+function setAuto(on) {
+  AUTO.on = on; localStorage.setItem(AUTO_PREF, on ? "1" : "0");
+  clearInterval(AUTO.timer); AUTO.timer = null;
+  if (on) { AUTO.last = {}; window.mmFlagReset?.(); autoStatus("Auto-tracking : ON · connexion…", "wait", ""); autoTick(); AUTO.timer = setInterval(autoTick, 1000); }
+  else autoStatus("Auto-tracking : OFF", "off", "Auto-tracking (script Lua) : clic pour activer");
+}
+autoBtn.addEventListener("click", () => setAuto(!AUTO.on));
+setAuto(localStorage.getItem(AUTO_PREF) === "1");
+
+// Reset
+document.getElementById("reset").addEventListener("click", () => {
+  if (!confirm("Tout réinitialiser ?")) return;
+  state = {}; save(); location.reload();
+});
+</script>
+<script src="mm_mapdata.js"></script>
+<script src="mm_logic.js"></script>
+<script src="mm_map.js"></script>
+<script src="mm_apdata.js"></script>
+<script src="mm_ap.js"></script>
+<script src="size_ctrl.js"></script>
+<script>SizeCtrl.init("mmr");</script>
+<script src="free_layout.js"></script>
+<script>FreeMode.init({ id: "mmr", container: "#app", drag: "section", fitWidth: true });</script>
+<script src="sec_size.js"></script>
+</body>
+</html>

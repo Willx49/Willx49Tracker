@@ -1,0 +1,23 @@
+# sauvegardes de travail
+.claude/
+
+# fichiers produits
+__pycache__/
+*.pyc
+build/
+dist/
+*.exe
+_tmpap/
+
+# jeux et sauvegardes : jamais dans le dépôt
+*.nes
+*.sfc
+*.z64
+*.n64
+*.gb
+*.gbc
+*.gba
+*.nds
+*.iso
+*.xci
+*.nsp

@@ -1,0 +1,1146 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>WillxTracker – SSR</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Toutes les couleurs viennent de variables : elles sont posées par le JS (menu Thème).
+     Les valeurs ci-dessous = thème « Base » (affichage avant que le JS ne démarre). */
+  :root { --cell: 64px; --gap: 6px;
+    --page: #111111; --hdr-bg: #1b1b24; --hdr-line: #333333; --txt: #ffffff; --accent: #ffd9a8;
+    --btn: #333333; --btn-txt: #dddddd; --btn-line: #555555; --btn-hover: #aa3333; --on: #1f6b57; --on-line: #3fb391; --on-hover: #2a8a70;
+    --sec-line: #000000; --sec-line-w: 2px; --sec-shadow: none;
+    --cell-bg: rgba(0,0,0,.28); --cell-ring: transparent; --cell-hover: rgba(255,255,255,.12);
+    --medal-bg: rgba(0,0,0,.35); --medal-line: rgba(255,255,255,.15);
+    --frame: transparent; --frame-w: 0px; --app-shadow: none; --weave: linear-gradient(transparent, transparent);
+    --items-a: #1c2a3d; --items-b: #141e2c; --equip-a: #1f4a2a; --equip-b: #163520; --quest-a: #3a3a3a; --quest-b: #292929;
+    --songs-a: #2d2540; --songs-b: #201a2d; --ent-a: #4a2a1f; --ent-b: #351e16; --keys-a: #14463f; --keys-b: #0e322c; }
+  * { box-sizing: border-box; user-select: none; -webkit-user-drag: none; }
+  body { margin: 0; background: var(--page); color: #fff; font-family: "Segoe UI", sans-serif; display: flex; justify-content: center; }
+  #app { position: relative; max-width: 100vw; border-left: var(--frame-w) solid var(--frame); border-right: var(--frame-w) solid var(--frame); box-shadow: var(--app-shadow); }
+  header { flex-wrap: wrap; gap: 4px 8px; display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: var(--hdr-bg); border-bottom: var(--sec-line-w) solid var(--hdr-line); color: var(--txt); font-size: 13px; }
+  header button { background: var(--btn); color: var(--btn-txt); border: 1px solid var(--btn-line); border-radius: 4px; padding: 3px 8px; cursor: pointer; }
+  header button:hover { background: var(--btn-hover); }
+  header select { background: var(--btn); color: var(--btn-txt); border: 1px solid var(--btn-line); border-radius: 4px; padding: 2px 4px; cursor: pointer; font: inherit; }
+  header button.tgl { opacity: .6; }
+  header button.tgl.active { opacity: 1; background: var(--on); border-color: var(--on-line); }
+  header button.tgl:hover { background: var(--on-hover); }
+  .entgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+  .entrow { display: flex; align-items: center; gap: 4px; background: var(--cell-bg); box-shadow: inset 0 0 0 1px var(--cell-ring); border-radius: 6px; padding: 3px 6px; cursor: pointer; font: bold 12px "Segoe UI", sans-serif; }
+  .entrow:hover { background: var(--cell-hover); }
+  .entrow .from { color: var(--accent); min-width: 54px; }
+  .entrow .arrow { opacity: .6; }
+  .entrow .to { margin-left: auto; text-align: right; color: #777; }
+  .entrow .to.set { color: #fff; }
+  section { padding: 10px 14px; border-bottom: var(--sec-line-w) solid var(--sec-line); box-shadow: var(--sec-shadow); }
+  .grid { display: grid; grid-template-columns: repeat(6, var(--cell)); gap: var(--gap); justify-content: center; }
+  .grid.stones { grid-template-columns: repeat(3, var(--cell)); gap: 22px; }
+  .medalbox { margin-top: 6px; padding: 10px 6px 0; background: var(--medal-bg); border: 2px solid var(--medal-line); border-radius: 10px; }
+  #items     { background-image: var(--weave), linear-gradient(var(--items-a), var(--items-b)); }
+  #equip     { background-image: var(--weave), linear-gradient(var(--equip-a), var(--equip-b)); }
+  #quest     { background-image: var(--weave), linear-gradient(var(--quest-a), var(--quest-b)); }
+  #songs     { background-image: var(--weave), linear-gradient(var(--songs-a), var(--songs-b)); }
+  .shopgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .shop { min-width: 0; box-sizing: border-box;background: var(--cell-bg); box-shadow: inset 0 0 0 1px var(--cell-ring); border-radius: 6px; padding: 5px 6px; }
+  .shop .sname { font: bold 12px "Segoe UI", sans-serif; color: var(--accent); margin-bottom: 3px; }
+  .shop .srow { display: flex; gap: 3px; margin-top: 3px; }
+  .shop input { min-width: 0; box-sizing: border-box;background: rgba(0,0,0,.4); color: #fff; border: 1px solid rgba(255,255,255,.18); border-radius: 4px; padding: 2px 5px; font: 12px "Segoe UI", sans-serif; }
+  .shop input:focus { outline: 1px solid var(--accent); }
+  .shop .it { flex: 1 1 0; width: 0; }
+  .shop .pr { flex: 0 0 46px; width: 46px; text-align: right; }
+  .hintgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .hint { min-width: 0; background: var(--cell-bg); box-shadow: inset 0 0 0 1px var(--cell-ring); border-radius: 6px; padding: 5px 6px; }
+  .hint .sname { font: bold 12px "Segoe UI", sans-serif; color: var(--accent); margin-bottom: 3px; }
+  .hint textarea { display: block; width: 100%; height: 96px; resize: vertical; box-sizing: border-box; background: rgba(0,0,0,.4); color: #fff; border: 1px solid rgba(255,255,255,.18); border-radius: 4px; padding: 3px 5px; font: 12px "Segoe UI", sans-serif; user-select: text; }
+  .hint textarea:focus { outline: 1px solid var(--accent); }
+  #hints { background-image: var(--weave), linear-gradient(var(--hint-a), var(--hint-b)); }
+  #shops { background-image: var(--weave), linear-gradient(var(--shop-a), var(--shop-b)); }
+  #entrances { background-image: var(--weave), linear-gradient(var(--ent-a), var(--ent-b)); }
+  #keys      { background-image: var(--weave), linear-gradient(var(--keys-a), var(--keys-b)); }
+  .cell { position: relative; width: var(--cell); height: var(--cell); border-radius: 6px; background: var(--cell-bg); box-shadow: inset 0 0 0 1px var(--cell-ring); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .cell:hover { background: var(--cell-hover); }
+  .cell img { width: 92%; height: 92%; object-fit: contain; pointer-events: none; transition: filter .15s; }
+  .cell.off img { filter: grayscale(1) brightness(.35) contrast(.9); }
+  .cell.gold img { filter: drop-shadow(0 0 5px #ffd54a) saturate(1.3); }
+  .badge { position: absolute; right: 2px; bottom: 0; font: bold 15px/1 "Segoe UI", sans-serif; color: #fff; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; pointer-events: none; }
+  .badge.max { color: #7dff7d; }
+  .gotext { display: none; font: 900 13px/1.05 "Segoe UI", sans-serif; letter-spacing: 1px; text-align: center; color: #9a9a9a; pointer-events: none; }
+  .cell.gomode.off .gotext { display: block; }
+  .cell.gomode.off img { display: none; }
+  .cell.gomode:not(.off) { background: radial-gradient(circle, rgba(255,40,40,.35), rgba(0,0,0,.28) 70%); animation: gobox 1.2s ease-in-out infinite; }
+  .cell.gomode:not(.off) img { width: 100%; height: 100%; }
+  @keyframes gobox { 0%,100% { box-shadow: 0 0 4px 0 rgba(255,40,40,.5); } 50% { box-shadow: 0 0 14px 3px rgba(255,40,40,.95); } }
+  .cell.wide { grid-column: span 2; width: auto; gap: 6px; justify-content: center; }
+  .cell.wide img { width: calc(var(--cell) * .875); height: calc(var(--cell) * .875); }
+  .cell.wide .badge { position: static; font-size: calc(var(--cell) * .47); min-width: calc(var(--cell) * .94); text-align: left; }
+  .chk { position: absolute; top: 1px; right: 1px; width: 20px; height: 20px; border-radius: 50%; background: #1fae4b; border: 2px solid #fff; color: #fff; font: bold 13px/1 "Segoe UI", sans-serif; display: none; align-items: center; justify-content: center; box-shadow: 0 0 4px #000; pointer-events: none; }
+  .cell.rw { margin-bottom: 16px; }
+  /* Nom écrit DANS la case (les écarts entre rangées restent identiques partout) */
+  .cell.cap img { width: 74%; height: 74%; margin-bottom: 13px; }
+  .cell.cap .rwlabel { top: auto; bottom: 1px; margin-top: 0; left: 0; right: 0; font-size: 10px; letter-spacing: 0; }
+  .rwlabel { position: absolute; left: -4px; right: -4px; top: 100%; margin-top: 2px; text-align: center; font: bold 11px/1 "Segoe UI", sans-serif; letter-spacing: .5px; color: var(--txt); text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; pointer-events: none; white-space: nowrap; }
+  .label { position: absolute; left: 0; right: 0; bottom: -1px; text-align: center; font: bold 9px/1 "Segoe UI", sans-serif; color: #ddd; text-shadow: 1px 1px 0 #000; pointer-events: none; }
+  .keyrow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 6px; }
+  .dungeon { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .dungeon .name { font: bold 11px "Segoe UI", sans-serif; letter-spacing: 1px; color: var(--txt); text-shadow: 1px 1px 0 #000; }
+  .dungeon .pair { display: flex; gap: 4px; }
+  .dungeon .cell { width: 52px; height: 52px; }
+  .heartbox { grid-column: span 2; display: flex; gap: var(--gap); }
+  /* ---------- Menu Thème ---------- */
+  #themepanel { display: none; position: absolute; z-index: 60; top: 44px; right: 6px; left: 6px; background: #1d1d22; color: #eee; border: 2px solid #777; border-radius: 10px; padding: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.8); font: 13px "Segoe UI", sans-serif; }
+  #themepanel.open { display: block; }
+  #app { flex: 0 0 auto; }   /* la carte à côté ne doit pas écraser le tracker (sinon l'en-tête est recouvert) */
+  #app.wide2 > section:not(.side) { width: 100%; }
+  #objsize { white-space: nowrap; }
+  #themepanel h4 { margin: 0 0 6px; font-size: 13px; letter-spacing: .5px; }
+  #themepanel .tabs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+  #themepanel .tabs button { background: #34343c; color: #eee; border: 1px solid #666; border-radius: 6px; padding: 4px 9px; cursor: pointer; }
+  #themepanel .tabs button.sel { background: #2f7d5f; border-color: #8be0b8; font-weight: bold; }
+  #themepanel .note { opacity: .75; font-size: 12px; margin: 4px 0 8px; }
+  #themepanel .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 14px; }
+  #themepanel label.col { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  #themepanel input[type=color] { width: 40px; height: 24px; padding: 0; border: 1px solid #888; border-radius: 4px; background: none; cursor: pointer; }
+  #themepanel .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+  #themepanel .row button.act { background: #34343c; color: #eee; border: 1px solid #666; border-radius: 6px; padding: 3px 9px; cursor: pointer; }
+  #themepanel .row button.act:hover { background: #2a8a70; }
+  #themepanel .custom-only { display: none; }
+  #themepanel.iscustom .custom-only { display: block; }
+  #themepanel.iscustom .preset-only { display: none; }
+  #themepanel .gomodes button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 70px; font-size: 11px; }
+  #themepanel .gomodes img { width: 36px; height: 36px; object-fit: contain; }
+  #themepanel h4.sep { margin-top: 12px; border-top: 1px solid #555; padding-top: 8px; }
+  /* ---------- Déplacement des onglets ---------- */
+  .sechandle { display: none; align-items: center; gap: 6px; margin: -4px -8px 8px; padding: 3px 8px; background: rgba(0,0,0,.55); border-radius: 6px; font: bold 12px "Segoe UI", sans-serif; color: #fff; }
+  .sechandle .grip { cursor: grab; flex: 1; letter-spacing: 1px; }
+  .sechandle .grip:active { cursor: grabbing; }
+  .sechandle button { background: #333; color: #fff; border: 1px solid #777; border-radius: 4px; padding: 0 8px; cursor: pointer; font-size: 13px; }
+  .sechandle button:hover { background: #2a8a70; }
+  body.unlocked .sechandle { display: flex; }
+  body.unlocked section { outline: 2px dashed rgba(255, 215, 120, .85); outline-offset: -4px; }
+  /* Disposition : onglets pleine largeur (centrés) ou côte à côte (2 par rangée) */
+  #app { --base-w: calc(var(--cell) * 6 + var(--gap) * 7 + 28px); display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; width: var(--base-w); }
+  #app.wide2 { width: calc(var(--base-w) * 2 + var(--frame-w) * 2); }
+  #app > header { flex: 0 0 100%; }
+  #app > section { flex: 0 0 100%; max-width: var(--base-w); margin-left: auto; margin-right: auto; }
+  #app > section.side { flex: 0 1 var(--base-w); margin: 0; }
+  /* Côte à côte : 2 colonnes qui s'empilent sans trou (positions calculées par placeSections) */
+  #app.wide2 { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1px; }
+  #app.wide2 > header { grid-column: 1 / -1; }
+  .sechandle .side-only { display: none; }
+  section.side .sechandle .side-only { display: inline-block; }
+  section.dragover-left { box-shadow: inset 6px 0 0 0 #ffd54a; }
+  section.dragover-right { box-shadow: inset -6px 0 0 0 #ffd54a; }
+  section.dragover-top { box-shadow: inset 0 6px 0 0 #ffd54a; }
+  section.dragover-bottom { box-shadow: inset 0 -6px 0 0 #ffd54a; }
+  section.dragging { opacity: .45; }
+  .toast { position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%); background: #000c; padding: 4px 10px; border-radius: 4px; font-size: 12px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  /* La mise à l'échelle est faite par fitToWindow : aucune autre limite de largeur (sinon bandes noires) */
+  html { scrollbar-gutter: stable; }
+  #app { max-width: none; }
+  body.unlocked section { cursor: grab; }
+  body.dragmode, body.dragmode * { cursor: grabbing !important; }
+  section.dragover { box-shadow: inset 0 0 0 6px #ffd54a; }
+  .cell img, #themepanel .gomodes img { image-rendering: pixelated; }
+  #g-medals { grid-template-columns: repeat(4, var(--cell)); }
+  #g-quest.grid { grid-template-columns: repeat(6, var(--cell)); gap: var(--gap); }
+  .dgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .dcard { background: var(--cell-bg); box-shadow: inset 0 0 0 1px var(--cell-ring); border-radius: 6px; padding: 5px 6px; }
+  .dcard .name { font: bold 12px "Segoe UI", sans-serif; color: var(--accent); display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+  .dcard .name button { background: var(--btn); color: var(--btn-txt); border: 1px solid var(--btn-line); border-radius: 4px; font: 11px "Segoe UI", sans-serif; cursor: pointer; padding: 1px 6px; }
+  .dcard .name button.on { background: var(--on); border-color: var(--on-line); }
+  .dcard .pair { display: flex; justify-content: center; gap: 6px; margin-top: 4px; }
+  .dcard .cell { width: 48px; height: 48px; }
+  .dcard select, .opt select { width: 100%; min-width: 0; background: var(--btn); color: var(--btn-txt); border: 1px solid var(--btn-line); border-radius: 4px; font: 11px "Segoe UI", sans-serif; }
+  .dcard select { margin-top: 4px; }
+  .opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 10px; }
+  .opt { font: 11px "Segoe UI", sans-serif; color: var(--txt); }
+  #spawn, #settings { background-image: var(--weave), linear-gradient(var(--ent-a), var(--ent-b)); }
+  #spawn .opt select { margin-top: 2px; font-size: 12px; padding: 3px; }
+  #spawn .opt:first-child { grid-column: 1 / -1; }
+  #dungeons { background-image: var(--weave), linear-gradient(var(--keys-a), var(--keys-b)); }
+  #settings { background-image: var(--weave), linear-gradient(var(--ent-a), var(--ent-b)); }
+  .cell img, #themepanel .gomodes img { image-rendering: auto; }
+  #g-items.grid, #g-quest.grid { grid-auto-flow: row dense; }
+  .cell.big { grid-column: span 2; grid-row: span 2; width: calc(var(--cell) * 2 + var(--gap)); height: calc(var(--cell) * 2 + var(--gap)); min-height: 0; }
+  .cell.big img { position: absolute; inset: 4%; }
+  .cell.big .badge { font-size: 20px; right: 8px; bottom: 6px; }
+  .triforce > div { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  .triforce > div.off img { opacity: 0; }
+  .triforce > img.base { filter: grayscale(1) brightness(.45) contrast(.9); }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <span title="clic gauche +, clic droit −"><button id="home" title="Revenir au choix du jeu" onclick="location.href='index.html'">◀ Autre tracker</button> <b>WillxTracker</b> · SSR</span>
+    <span><button id="auto" title="Auto-tracking (Dolphin) : clic pour activer">Auto-tracking : OFF</button> <button id="togglemap" class="tgl" title="Afficher / masquer le Map-tracker (carte avec logique)">Map-tracker</button> <button id="toggledun" class="tgl" title="Afficher / masquer les donjons">Donjons</button> <button id="toggleset" class="tgl" title="Afficher / masquer les réglages de la seed">Réglages</button> <button id="togglehint" class="tgl" title="Afficher / masquer Hint (notes)">Hint</button> <button id="lock" title="Verrouiller / déverrouiller le déplacement des onglets">🔒</button> <button id="resetorder" title="Remettre les onglets dans l'ordre d'origine" style="display:none">Ordre initial</button> <button id="theme" title="Thèmes et couleurs">Thème</button> <button id="reset">Reset</button> <span id="objsize" title="Taille des cases d'objets">Objets <button data-obj="-5">−</button> <b></b> <button data-obj="5">+</button></span></span>
+  </header>
+  <div id="themepanel"></div>
+  <section id="spawn"><div class="opts" id="g-spawn"></div></section>
+  <section id="items"><div class="grid" id="g-items"></div></section>
+  <section id="equip"><div class="grid" id="g-equip"></div></section>
+  <section id="quest"><div class="grid" id="g-quest"></div></section>
+  <section id="dungeons"><div class="dgrid" id="g-dun"></div></section>
+  <section id="settings"><div class="opts" id="g-set"></div></section>
+  <section id="hints"><div class="hintgrid" id="g-hint"></div></section>
+</div>
+  <section id="map"><div id="mapview"></div></section>
+<div class="toast" id="toast"></div>
+
+<script>
+const IMG = f => f.startsWith("data:") ? f : `items/ss/${f}`;
+const S = (id, name, images, extra = {}) => ({ id, name, type: "stages", images: images.map(i => i + ".png"), ...extra });
+const C = (id, name, image, max, extra = {}) => ({ id, name, type: "count", image: image + ".png", max, ...extra });
+
+// Les identifiants sont les noms d'objets du randomizer (la logique les utilise tels quels).
+const ITEMS = [
+  S("Progressive Sword", "Épée", ["Practice_Sword", "Goddess_Sword", "Goddess_Long_Sword", "Goddess_White_Sword", "Master_Sword", "True_Master_Sword"], { big: true }),
+  S("Progressive Beetle", "Scarabée", ["Beetle_Icon", "Hook_Beetle_Icon", "Quick_Beetle_Icon", "Tough_Beetle_Icon"]),
+  S("Progressive Slingshot", "Lance-pierre", ["Slingshot_Icon", "Scattershot_Icon"]),
+  S("Bomb Bag", "Bombes", ["Bomb_Icon"]),
+  S("Gust Bellows", "Aérovase", ["Gust_Bellows_Icon"]),
+  S("Whip", "Fouet", ["Whip_Icon"]),
+  S("Clawshots", "Grappins", ["Clawshots_Icon"]),
+  S("Progressive Bow", "Arc", ["Bow_Icon", "Iron_Bow_Icon", "Sacred_Bow_Icon"]),
+  S("Progressive Bug Net", "Filet", ["Bugnet_Icon", "Big_Bugnet_Icon"]),
+  S("Progressive Mitts", "Gants", ["Digging_Mitts", "Mogma_Mitts"]),
+  S("Water Dragon's Scale", "Écaille du dragon d'eau", ["Water_Dragon_Scale"]),
+  S("Fireshield Earrings", "Boucles d'oreilles ignifuges", ["Fireshield_Earrings"]),
+];
+const EQUIP = [
+  S("Progressive Pouch", "Bourse d'aventure", ["pouch"]),
+  C("Empty Bottle", "Flacons vides", "bottle", 5),
+  S("Progressive Wallet", "Porte-rubis", ["mediumWallet", "bigWallet", "giantWallet", "tycoonWallet"]),
+  C("Extra Wallet", "Porte-rubis supplémentaires", "extraWallet", 3),
+  S("Sea Chart", "Carte marine", ["sea_chart"]),
+  S("Lanayru Caves Small Key", "Clé des grottes de Lanelle", ["1_smallKey"]),
+  S("Stone of Trials", "Pierre de l'épreuve", ["Stone_of_Trials"]),
+  S("Spiral Charge", "Attaque en vrille", ["bird_statuette"]),
+  C("Gratitude Crystals", "Cristaux de gratitude (Maj+clic = ±10)", "crystal", 80, { wide: true }),
+  S("Cawlin's Letter", "Lettre de Orst", ["cawlins_letter"]),
+  S("Horned Colossus Beetle", "Scarabée colosse", ["cbeetle"]),
+  S("Baby Rattle", "Hochet", ["rattle"]),
+];
+const QUEST = [
+  S("Emerald Tablet", "Tablette d'émeraude", ["emerald_tablet"]),
+  S("Ruby Tablet", "Tablette de rubis", ["ruby_tablet"]),
+  S("Amber Tablet", "Tablette d'ambre", ["amber_tablet"]),
+  S("Goddess's Harp", "Harpe de la Déesse", ["Goddess_Harp"]),
+  S("Ballad of the Goddess", "Chant de la Déesse", ["Ballad_of_the_Goddess"]),
+  S("Farore's Courage", "Courage de Farore", ["Farores_Courage"]),
+  S("Nayru's Wisdom", "Sagesse de Nayru", ["Nayrus_Wisdom"]),
+  S("Din's Power", "Force de Din", ["Dins_Power"]),
+  S("Song of the Hero", "Chant du Héros (3 parties)", ["SOTH", "SOTH", "SOTH"], { big: true, nums: ["1/3", "2/3", "3/3"] }),
+  C("Key Piece", "Morceaux de la clé du temple de la terre", "et_key_5", 5),
+  C("Group of Tadtones", "Notes (tadtones)", "tadtones", 17),
+  S("Life Tree Fruit", "Fruit de l'arbre de vie", ["ltf"]),
+  S("Scrapper", "Robot transporteur", ["Scrapper"]),
+  S("gomode", "Go Mode", ["Full_Triforce"], { gomode: true }),
+];
+// [nom, abréviation, petites clés, image de la clé du boss]
+const DUNGEONS = [
+  ["Skyview", "SV", 2, "SS_Golden_Carving_Icon"],
+  ["Earth Temple", "ET", 0, "SS_Dragon_Sculpture_Icon"],
+  ["Lanayru Mining Facility", "LMF", 1, "SS_Ancient_Circuit_Icon"],
+  ["Ancient Cistern", "AC", 2, "SS_Blessed_Idol_Icon"],
+  ["Sandship", "SSH", 2, "SS_Squid_Carving_Icon"],
+  ["Fire Sanctuary", "FS", 3, "SS_Mysterious_Crystals_Icon"],
+  ["Sky Keep", "SK", 1, null],
+];
+const REALMS = ["Skyloft Silent Realm", "Faron Silent Realm", "Eldin Silent Realm", "Lanayru Silent Realm"];
+
+// ---------- Réglages de la seed (gardés séparément du Reset) ----------
+const YN = [[false, "Non"], [true, "Oui"]];
+const list = (...v) => v.map(x => [x, x]);
+const SWORDS = ["Practice Sword", "Goddess Sword", "Goddess Longsword", "Goddess White Sword", "Master Sword", "True Master Sword"];
+const OPTIONS = [
+  // [clé, libellé, choix, valeur par défaut du randomizer]
+  ["dungeonCount", "Donjons requis (nombre)", list(0, 1, 2, 3, 4, 5, 6), 2],
+  ["emptyUnrequired", "Donjons non requis vides", YN, true],
+  ["triforceRequired", "Triforce requise", YN, true],
+  ["triforceShuffle", "Place de la Triforce", list("Vanilla", "Sky Keep", "Anywhere"), "Anywhere"],
+  ["gotSword", "Épée pour la Porte du Temps", list(...SWORDS.slice(1)), "True Master Sword"],
+  ["gotDungeon", "Donjons à la Porte du Temps", list("Required", "Unrequired"), "Required"],
+  ["gotStart", "Porte du Temps au départ", list("Lowered", "Raised"), "Lowered"],
+  ["thunderhead", "Cumulonimbus (Thunderhead)", list("Ballad", "Open"), "Ballad"],
+  ["openEt", "Temple de la terre ouvert", YN, false],
+  ["openLmf", "Ouverture de LMF", list("Nodes", "Main Node", "Open"), "Open"],
+  ["lake", "Lac Floria", list("Vanilla", "Talk to Yerbal", "Open"), "Vanilla"],
+  ["shop", "Boutique de Terry mélangée", YN, true],
+  ["rupees", "Rupeesanity", YN, false],
+  ["tadtones", "Tadtonesanity", YN, false],
+  ["treasure", "Trésors des Royaumes du Silence", list(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10), 0],
+  ["gondo", "Améliorations de Gondo", YN, true],
+  ["upgradedStrike", "Rayon céleste amélioré", YN, true],
+  ["fsLava", "Lave du sanctuaire du feu", YN, true],
+  ["randomPuzzles", "Énigmes aléatoires", YN, true],
+  ["bitFix", "Plantages BiT corrigés", YN, true],
+  ["hotCave", "Grotte chaude non mortelle", YN, true],
+  ["erDungeons", "Entrées des donjons mélangées", [["none", "Non"], ["dungeons", "Sans Sky Keep"], ["all", "Avec Sky Keep"]], "none"],
+  ["erTrials", "Portes des épreuves mélangées", YN, false],
+  ["statues", "Statues d'arrivée aléatoires", YN, false],
+];
+const SETTINGS_PREF = "willxtracker.ss.settings";
+const cfg = Object.fromEntries(OPTIONS.map(([k, , , d]) => [k, d]));
+try { Object.assign(cfg, JSON.parse(localStorage.getItem(SETTINGS_PREF)) || {}); } catch {}
+const saveCfg = () => localStorage.setItem(SETTINGS_PREF, JSON.stringify(cfg));
+
+// ---------- État ----------
+const KEY = "willxtracker.ss.v1";
+let state = {};
+try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { state = {}; }
+const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+const get = id => state[id] || 0;
+
+function step(id, max, dir) {
+  const v = get(id);
+  state[id] = dir > 0 ? (v >= max ? 0 : v + 1) : (v <= 0 ? max : v - 1);
+  save();
+}
+
+const CELLS = {};   // id -> { def, max, update }
+
+// ---------- Rendu ----------
+function makeCell(def, render) {
+  const el = document.createElement("div");
+  el.className = "cell";
+  el.title = def.name;
+  const img = document.createElement("img");
+  img.draggable = false;
+  const badge = document.createElement("span");
+  badge.className = "badge";
+  el.append(img, badge);
+  if (def.gomode) {
+    el.classList.add("gomode");
+    const t = document.createElement("span");
+    t.className = "gotext";
+    t.innerHTML = "GO<br>MODE";
+    el.appendChild(t);
+  }
+  const max = def.type === "stages" ? def.images.length : def.max;
+  const update = () => render(def, el, img, badge);
+  if (def.wide) el.classList.add("wide");
+  if (def.big) el.classList.add("big");
+  // Maj + clic = ±10 (compteur large), sans boucler
+  const jump = d => { state[def.id] = Math.max(0, Math.min(max, get(def.id) + d)); save(); update(); };
+  el.addEventListener("click", e => { if (def.wide && e.shiftKey) jump(+10); else { step(def.id, max, +1); update(); } });
+  if (def.caption) {
+    el.classList.add("cap");
+    const cap = document.createElement("span");
+    cap.className = "rwlabel";
+    cap.textContent = def.caption;
+    el.appendChild(cap);
+  }
+  if (def.labeled) {
+    el.classList.add("rw");
+    const lab = document.createElement("span");
+    lab.className = "rwlabel";
+    el.appendChild(lab);
+    const k = "tmp_" + def.id; // enregistré par nom, pas par position
+    const idx = () => Math.max(0, TEMPLES.indexOf(state[k] || ""));
+    const showLabel = () => { lab.textContent = state[k] || "????"; };
+    const move = d => { const n = TEMPLES.length; state[k] = TEMPLES[(idx() + d + n) % n]; save(); showLabel(); };
+    showLabel();
+    el.addEventListener("contextmenu", e => { e.preventDefault(); move(+1); });
+    el.addEventListener("wheel", e => { e.preventDefault(); move(e.deltaY < 0 ? +1 : -1); }, { passive: false });
+  } else if (def.reqs) {
+    const k = "req_" + def.id, list = Object.keys(def.reqs);
+    el.addEventListener("contextmenu", e => { e.preventDefault(); state[k] = list[(list.indexOf(state[k] || "") + 1) % list.length]; save(); update(); });
+  } else if (def.checkable) {
+    // Clic droit = crochet « j'ai été chercher ce chant » (indépendant du clic gauche)
+    const k = "chk_" + def.id;
+    const mark = document.createElement("span");
+    mark.className = "chk";
+    mark.textContent = "✔";
+    el.appendChild(mark);
+    const showChk = () => { mark.style.display = state[k] ? "flex" : "none"; };
+    showChk();
+    el.addEventListener("contextmenu", e => { e.preventDefault(); state[k] = state[k] ? 0 : 1; save(); showChk(); });
+  } else {
+  el.addEventListener("contextmenu", e => { e.preventDefault(); if (def.wide && e.shiftKey) jump(-10); else { step(def.id, max, -1); update(); } });
+  el.addEventListener("wheel", e => { if (el.closest("#items, #equip, #quest, #dungeons") && def.id !== "Gratitude Crystals") return; e.preventDefault(); step(def.id, max, e.deltaY < 0 ? +1 : -1); update(); }, { passive: false });
+  }
+  CELLS[def.id] = { def, max, update };
+  update();
+  return el;
+}
+
+function renderDef(def, el, img, badge) {
+  let v = get(def.id);
+  if (def.type === "stages") {
+    v = Math.min(v, def.images.length); // ancienne sauvegarde trop haute
+    if (get(def.id) !== v) { state[def.id] = v; save(); }
+    const idx = Math.max(0, v - 1);
+    const z = (def.zooms && def.zooms[def.images[idx]]) || def.zoom;
+    const sh = def.shift; // [x%, y%] pour recentrer l'image dans la case
+    img.style.transform = (sh ? `translate(${sh[0]}%, ${sh[1]}%) ` : "") + (z ? `scale(${z})` : "");
+    const fb = def.fallback || (def.fallbacks && def.fallbacks[def.images[idx]]);
+    img.onerror = fb ? () => { img.onerror = null; img.src = fb; } : null;
+    img.src = IMG(def.reqs ? def.reqs[state["req_" + def.id] || ""] || def.images[0] : def.images[idx]);
+    if (def.names) el.title = def.names[idx];
+    el.classList.toggle("off", v === 0);
+    el.classList.toggle("gold", !!def.goldAt && v >= def.goldAt);
+    badge.textContent = def.nums && v > 0 ? def.nums[v - 1] : "";
+    badge.classList.toggle("max", !!def.nums && v === def.nums.length);
+  } else {
+    img.src = IMG(def.image);
+    el.classList.toggle("off", v === 0);
+    badge.textContent = v > 0 || def.wide ? v : "";
+    badge.classList.toggle("max", v === def.max);
+  }
+}
+
+function fill(gridId, list) {
+  const g = document.getElementById(gridId);
+  list.forEach(def => g.appendChild(makeCell(def, renderDef)));
+}
+fill("g-items", ITEMS);
+fill("g-equip", EQUIP);
+fill("g-quest", QUEST);
+
+// Triforce : trois morceaux cliquables sur la même image (haut = Force, gauche = Sagesse, droite = Courage)
+(() => {
+  const cell = document.createElement("div");
+  cell.className = "cell triforce";
+  // fond grisé (le cadre), puis chaque triangle en couleur par-dessus quand il est obtenu
+  const base = document.createElement("img");
+  base.src = IMG("Full_Triforce.png");
+  base.draggable = false;
+  base.className = "base";
+  cell.appendChild(base);
+  [["Triforce of Power", "Triforce de la Force", "0 0, 100% 0, 100% 49%, 0 49%", "50% 17%, 66% 46%, 34% 46%"],
+   ["Triforce of Wisdom", "Triforce de la Sagesse", "0 49%, 50% 49%, 50% 100%, 0 100%", "34.5% 47%, 50% 75%, 19% 75%"],
+   ["Triforce of Courage", "Triforce du Courage", "50% 49%, 100% 49%, 100% 100%, 50% 100%", "65.5% 47%, 81% 75%, 50% 75%"]].forEach(([id, name, area, triangle]) => {
+    const part = document.createElement("div"), img = document.createElement("img");
+    part.style.clipPath = `polygon(${area})`;
+    part.title = name;
+    part.dataset.id = id;
+    img.src = IMG("Full_Triforce.png");
+    img.draggable = false;
+    img.style.clipPath = `polygon(${triangle})`;
+    part.appendChild(img);
+    const show = () => part.classList.toggle("off", !state[id]);
+    const toggle = e => { e.preventDefault(); state[id] = state[id] ? 0 : 1; save(); show(); };
+    part.addEventListener("click", toggle);
+    part.addEventListener("contextmenu", toggle);
+    show();
+    cell.appendChild(part);
+  });
+  window.showTriforce = () => cell.querySelectorAll(":scope > div").forEach(part => part.classList.toggle("off", !state[part.dataset.id]));
+  const grid = document.getElementById("g-quest");
+  grid.insertBefore(cell, CELLS["Key Piece"] ? grid.children[QUEST.findIndex(d => d.id === "Key Piece")] : null);
+})();
+// ---------- Donjons : clés, requis / terminé, entrées mélangées ----------
+const dunEl = document.getElementById("g-dun");
+function toggleBtn(key, label, title) {
+  const b = document.createElement("button");
+  b.textContent = label; b.title = title;
+  const show = () => b.classList.toggle("on", !!state[key]);
+  b.addEventListener("click", () => { state[key] = state[key] ? 0 : 1; save(); show(); });
+  show();
+  return b;
+}
+// Entrée mélangée : où mène la porte située à cet endroit (state.er_<lieu> = destination)
+function entranceSelect(place, targets, kind) {
+  const sel = document.createElement("select");
+  sel.dataset.er = kind;
+  sel.title = `Où mène l'entrée « ${place} »`;
+  sel.append(new Option("Entrée → ???", ""), ...targets.map(t => new Option("Entrée → " + t, t)));
+  sel.value = state["er_" + place] || "";
+  sel.addEventListener("change", () => { if (sel.value) state["er_" + place] = sel.value; else delete state["er_" + place]; save(); });
+  return sel;
+}
+DUNGEONS.forEach(([name, abbr, keys, boss]) => {
+  const card = document.createElement("div");
+  card.className = "dcard";
+  const title = document.createElement("div");
+  title.className = "name";
+  title.innerHTML = `<span title="${name}">${abbr}</span><span></span>`;
+  if (name !== "Sky Keep") title.lastChild.append(toggleBtn("req_" + name, "Requis", "Donjon requis dans cette seed"), " ", toggleBtn("done_" + name, "Fini", "Donjon terminé"));
+  const pair = document.createElement("div");
+  pair.className = "pair";
+  if (keys) pair.appendChild(makeCell({ id: name + " Small Key", name: `Petites clés – ${name}`, type: "count", image: "1_smallKey.png", max: keys }, renderDef));
+  if (boss) pair.appendChild(makeCell({ id: name + " Boss Key", name: `Clé du boss – ${name}`, type: "stages", images: [boss + ".png"] }, renderDef));
+  card.append(title, pair, entranceSelect(name, DUNGEONS.map(d => d[0]), "dungeon"));
+  dunEl.appendChild(card);
+});
+REALMS.forEach(name => {
+  const card = document.createElement("div");
+  card.className = "dcard realm";
+  card.innerHTML = `<div class="name">${name}</div>`;
+  card.appendChild(entranceSelect(name, REALMS, "realm"));
+  dunEl.appendChild(card);
+});
+function showEntrances() {
+  dunEl.querySelectorAll("select[data-er]").forEach(sel => {
+    const sk = sel.title.includes("Sky Keep");
+    const on = sel.dataset.er === "realm" ? cfg.erTrials : cfg.erDungeons === "all" || (cfg.erDungeons === "dungeons" && !sk);
+    sel.style.display = on ? "" : "none";
+  });
+  dunEl.querySelectorAll(".realm").forEach(c => { c.style.display = cfg.erTrials ? "" : "none"; });
+}
+
+// ---------- Réglages ----------
+const setEl = document.getElementById("g-set");
+OPTIONS.forEach(([key, label, choices]) => {
+  const box = document.createElement("label");
+  box.className = "opt";
+  box.textContent = label;
+  const sel = document.createElement("select");
+  sel.append(...choices.map(([v, t]) => new Option(t, String(v))));
+  sel.value = String(cfg[key]);
+  sel.addEventListener("change", () => { cfg[key] = choices.find(([v]) => String(v) === sel.value)[0]; saveCfg(); showEntrances(); window.showStatues?.(); });
+  box.appendChild(sel);
+  setEl.appendChild(box);
+});
+showEntrances();
+
+// Onglet des clés optionnel (préférence gardée séparément du Reset)
+function optionalSection(sectionId, btnId, prefKey, defaultShown) {
+  const sec = document.getElementById(sectionId), btn = document.getElementById(btnId);
+  const apply = show => {
+    sec.style.display = show ? "" : "none";
+    btn.classList.toggle("active", show);
+    localStorage.setItem(prefKey, show ? "1" : "0");
+    try { updateLayout(); } catch {}   // pas encore initialisé au démarrage : applyOrder() s'en charge
+  };
+  const saved = localStorage.getItem(prefKey);
+  apply(saved === null ? defaultShown : saved === "1");
+  btn.addEventListener("click", () => apply(sec.style.display === "none"));
+}
+// ---------- Thèmes : Base, Remake, 3 personnalisés (sauvegardés) ----------
+const hex2rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const rgb2hex = c => "#" + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+const darken = (h, f) => rgb2hex(hex2rgb(h).map(v => v * f));
+const mixHex = (a, b, t) => { const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x.map((v, i) => v + (y[i] - v) * t)); };
+const rgba = (h, a) => `rgba(${hex2rgb(h).join(",")},${a})`;
+
+const THEME_FIELDS = [
+  ["page", "Fond de page"], ["hdr", "En-tête"], ["btn", "Boutons"], ["txt", "Texte"], ["border", "Bordures"],
+  ["items", "Objets"], ["equip", "Équipement"], ["quest", "Quête"], ["ent", "Réglages"], ["hint", "Hint"], ["keys", "Donjons"],
+];
+const PRESETS = {
+  base: { name: "Base", page: "#111111", hdr: "#1b1b24", btn: "#333333", txt: "#ffffff", border: "#000000",
+    items: "#1c2a3d", equip: "#1f4a2a", quest: "#3a3a3a", songs: "#2d2540", ent: "#4a2a1f", shop: "#3d3a1a", hint: "#3a2440", keys: "#14463f",
+    fancy: false, accent: "#ffd9a8", btnTxt: "#dddddd", btnLine: "#555555", btnHover: "#aa3333", hdrLine: "#333333" },
+  remake: { name: "Remake", page: "#140a05", hdr: "#4a2812", btn: "#5a3416", txt: "#f6e3b4", border: "#c9973a",
+    items: "#35502c", equip: "#7a4420", quest: "#35565a", songs: "#7d2820", ent: "#8a6828", shop: "#5a4a22", hint: "#4e2e45", keys: "#45201a",
+    fancy: true, accent: "#f6d58a", btnTxt: "#f3dfb2", btnLine: "#c9973a", btnHover: "#8e2b1e", on: "#6b7a2a", onLine: "#d9c46a", hdrLine: "#c9973a" },
+};
+const CUSTOM_IDS = ["c1", "c2", "c3"];
+const THEME_PREF = "willxtracker.ss.theme2", CUSTOM_PREF = "willxtracker.ss.customs";
+const pickColors = t => { const o = { fancy: !!t.fancy }; THEME_FIELDS.forEach(([k]) => o[k] = t[k]); return o; };
+
+let customs = {};
+try { customs = JSON.parse(localStorage.getItem(CUSTOM_PREF)) || {}; } catch { customs = {}; }
+CUSTOM_IDS.forEach(id => { customs[id] = { ...pickColors(PRESETS.base), ...(customs[id] || {}) }; });
+
+let activeTheme = localStorage.getItem(THEME_PREF);
+if (!activeTheme) {   // reprise de l'ancien réglage (classique / tapisserie)
+  activeTheme = "base";
+}
+const themeData = id => PRESETS[id] || customs[id] || PRESETS.base;
+
+function paintTheme(t) {
+  const s = document.documentElement.style, fancy = !!t.fancy;
+  const set = (k, v) => s.setProperty(k, v);
+  set("--page", t.page);
+  set("--hdr-bg", fancy ? `linear-gradient(${t.hdr}, ${darken(t.hdr, .62)})` : t.hdr);
+  set("--hdr-line", t.hdrLine || t.border);
+  set("--txt", t.txt);
+  set("--accent", t.accent || t.txt);
+  set("--btn", t.btn);
+  set("--btn-txt", t.btnTxt || t.txt);
+  set("--btn-line", t.btnLine || mixHex(t.btn, "#ffffff", .3));
+  set("--btn-hover", t.btnHover || mixHex(t.btn, "#ffffff", .25));
+  set("--on", t.on || "#1f6b57"); set("--on-line", t.onLine || "#3fb391"); set("--on-hover", "#2a8a70");
+  set("--sec-line", t.border); set("--sec-line-w", fancy ? "3px" : "2px");
+  set("--sec-shadow", fancy ? "inset 0 0 22px rgba(0,0,0,.45)" : "none");
+  set("--cell-bg", fancy ? "rgba(0,0,0,.38)" : "rgba(0,0,0,.28)");
+  set("--cell-ring", fancy ? rgba(t.border, .38) : "transparent");
+  set("--cell-hover", fancy ? "rgba(255,215,130,.16)" : "rgba(255,255,255,.12)");
+  set("--medal-bg", fancy ? "rgba(0,0,0,.45)" : "rgba(0,0,0,.35)");
+  set("--medal-line", fancy ? t.border : "rgba(255,255,255,.15)");
+  set("--frame", fancy ? darken(t.border, .68) : "transparent"); set("--frame-w", fancy ? "5px" : "0px");
+  set("--app-shadow", fancy ? "0 0 0 1px rgba(0,0,0,.6), 0 0 24px rgba(0,0,0,.8)" : "none");
+  set("--weave", fancy ? "repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 2px, transparent 2px 4px), repeating-linear-gradient(90deg, rgba(0,0,0,.06) 0 2px, transparent 2px 4px)" : "linear-gradient(transparent, transparent)");
+  [["items", "items"], ["equip", "equip"], ["quest", "quest"], ["songs", "songs"], ["ent", "ent"], ["shop", "shop"], ["hint", "hint"], ["keys", "keys"]].forEach(([k, v]) => {
+    const c = t[k] || PRESETS.base[k] || "#333333";   // couleur absente d'un thème personnalisé
+    set(`--${v}-a`, c); set(`--${v}-b`, darken(c, .7));
+  });
+}
+
+// ---------- Image du Go Mode (choisie dans le menu Thème) ----------
+const GOMODES = [["Classique", "../Go_Mode.gif"], ["Triforce", "Full_Triforce.png"]];
+const GO_PREF = "willxtracker.ss.gomode3", GO_CUSTOM = "willxtracker.ss.gomodeimg";
+const goCustom = () => localStorage.getItem(GO_CUSTOM);
+let goChoice = localStorage.getItem(GO_PREF) || GOMODES[0][1];
+function applyGomode(choice) {
+  const known = GOMODES.some(([, f]) => f === choice) || (choice === "custom" && goCustom());
+  goChoice = known ? choice : GOMODES[0][1];
+  localStorage.setItem(GO_PREF, goChoice);
+  CELLS.gomode.def.images = [goChoice === "custom" ? goCustom() : goChoice];
+  CELLS.gomode.update();
+}
+function gomodeHtml() {
+  const list = [...GOMODES, ...(goCustom() ? [["Mon image", "custom"]] : [])];
+  return `<h4 class="sep">Go Mode</h4><div class="tabs gomodes">${list.map(([n, f]) =>
+      `<button data-go="${f}" class="${f === goChoice ? "sel" : ""}"><img src="${f === "custom" ? goCustom() : IMG(f)}" alt="">${n}</button>`).join("")}</div>
+    <div class="row">Importer mon image : <input type="file" accept="image/*" data-gofile></div>`;
+}
+// Image importée : réduite à 128 px (les GIF sont gardés tels quels pour rester animés)
+function importGomode(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    const store = url => {
+      try { localStorage.setItem(GO_CUSTOM, url); } catch { alert("Image trop lourde : choisis-en une plus petite."); return; }
+      applyGomode("custom"); renderPanel();
+    };
+    if (file.type === "image/gif") return store(reader.result);
+    const im = new Image();
+    im.onload = () => {
+      const s = Math.min(1, 128 / Math.max(im.width, im.height)), c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s));
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      store(c.toDataURL("image/png"));
+    };
+    im.onerror = () => alert("Ce fichier n'est pas une image lisible.");
+    im.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+applyGomode(goChoice);
+
+const panel = document.getElementById("themepanel");
+function renderPanel() {
+  const isCustom = CUSTOM_IDS.includes(activeTheme);
+  const t = themeData(activeTheme);
+  panel.className = "open" + (isCustom ? " iscustom" : "");
+  const tabs = [["base", "Base"], ["remake", "Remake"], ...CUSTOM_IDS.map((id, i) => [id, "Custom " + (i + 1)])];
+  panel.innerHTML = `
+    <h4>Thème</h4>
+    <div class="tabs">${tabs.map(([id, n]) => `<button data-t="${id}" class="${id === activeTheme ? "sel" : ""}">${n}</button>`).join("")}</div>
+    <div class="note preset-only">Thème prédéfini : choisis un « Custom » pour changer les couleurs toi-même.</div>
+    <div class="custom-only">
+      <div class="cols">${THEME_FIELDS.map(([k, n]) => `<label class="col">${n}<input type="color" data-k="${k}" value="${t[k]}"></label>`).join("")}
+        <label class="col">Cadre &amp; texture<input type="checkbox" data-fancy ${t.fancy ? "checked" : ""}></label></div>
+      <div class="row"><span style="opacity:.7">Partir de :</span>
+        <button class="act" data-copy="base">Base</button><button class="act" data-copy="remake">Remake</button>
+        <button class="act" data-copy="${activeTheme}" style="display:none"></button></div>
+      <div class="note">Les changements s'appliquent tout de suite et sont enregistrés automatiquement.</div>
+    </div>
+    ${gomodeHtml()}
+    <div class="row"><button class="act" data-close>Fermer</button></div>`;
+}
+function selectTheme(id) {
+  activeTheme = id; localStorage.setItem(THEME_PREF, id);
+  paintTheme(themeData(id));
+  if (panel.classList.contains("open")) renderPanel();
+}
+panel.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.go) { applyGomode(b.dataset.go); renderPanel(); }
+  else if (b.dataset.t) selectTheme(b.dataset.t);
+  else if (b.dataset.close !== undefined) panel.className = "";
+  else if (b.dataset.copy && CUSTOM_IDS.includes(activeTheme)) {
+    customs[activeTheme] = pickColors(PRESETS[b.dataset.copy]);
+    localStorage.setItem(CUSTOM_PREF, JSON.stringify(customs));
+    paintTheme(customs[activeTheme]); renderPanel();
+  }
+});
+panel.addEventListener("change", e => {
+  if (e.target.hasAttribute("data-gofile") && e.target.files[0]) importGomode(e.target.files[0]);
+});
+panel.addEventListener("input", e => {
+  if (!CUSTOM_IDS.includes(activeTheme)) return;
+  const c = customs[activeTheme];
+  if (e.target.dataset.k) c[e.target.dataset.k] = e.target.value;
+  else if (e.target.hasAttribute("data-fancy")) c.fancy = e.target.checked;
+  else return;
+  localStorage.setItem(CUSTOM_PREF, JSON.stringify(customs));
+  paintTheme(c);
+});
+paintTheme(themeData(activeTheme));
+document.getElementById("theme").addEventListener("click", () => {
+  if (panel.classList.contains("open")) panel.className = ""; else renderPanel();
+});
+
+optionalSection("map", "togglemap", "willxtracker.ss.showmap", true);
+optionalSection("dungeons", "toggledun", "willxtracker.ss.showdun", true);
+optionalSection("settings", "toggleset", "willxtracker.ss.showset", true);
+optionalSection("hints", "togglehint", "willxtracker.ss.showhint", true);
+
+
+// Hint : 4 zones de notes libres, enregistrées automatiquement
+const HINTS = ["Chemin (SotS)", "Vide (Barren)", "Objets", "Autre"];
+const hintEl = document.getElementById("g-hint");
+HINTS.forEach((name, i) => {
+  const box = document.createElement("div");
+  box.className = "hint";
+  box.innerHTML = `<div class="sname"></div><textarea spellcheck="false"></textarea>`;
+  box.firstChild.textContent = name;
+  const ta = box.querySelector("textarea"), k = "hint_" + i;
+  ta.placeholder = "Notes…";
+  ta.value = state[k] || "";
+  ta.addEventListener("input", () => { if (ta.value) state[k] = ta.value; else delete state[k]; save(); });
+  hintEl.appendChild(box);
+});
+
+// ---------- Onglets déplaçables + verrou ----------
+const SECTION_IDS = ["spawn", "items", "equip", "quest", "dungeons", "settings", "hints"];
+const SECTION_NAMES = { spawn: "DÉPART", items: "OBJETS", equip: "ÉQUIPEMENT", quest: "QUÊTE", dungeons: "DONJONS", settings: "RÉGLAGES", hints: "HINT" };
+const OPTIONAL_BTN = { dungeons: "toggledun", settings: "toggleset", hints: "togglehint" };
+const ORDER_PREF ="willxtracker.ss.order", LOCK_PREF = "willxtracker.ss.locked";
+const appEl = document.getElementById("app");
+let order = [];
+try { order = JSON.parse(localStorage.getItem(ORDER_PREF)) || []; } catch { order = []; }
+order = order.filter(id => SECTION_IDS.includes(id));
+if (!order.includes("spawn")) order.unshift("spawn");   // ordre enregistré avant l'ajout de la case Départ
+SECTION_IDS.forEach(id => { if (!order.includes(id)) order.push(id); });
+
+const SIDES_PREF = "willxtracker.ss.sides";
+let sides = [];
+try { sides = JSON.parse(localStorage.getItem(SIDES_PREF)) || []; } catch { sides = []; }
+sides = sides.filter(id => SECTION_IDS.includes(id));
+function updateLayout() {
+  let sideCount = 0;
+  SECTION_IDS.forEach(id => {
+    const el = document.getElementById(id), s = sides.includes(id);
+    el.classList.toggle("side", s);
+    if (s && el.style.display !== "none") sideCount++;
+  });
+  appEl.classList.toggle("wide2", sideCount > 1);   // un seul onglet de côté : on reste sur une colonne
+  fitToWindow();
+}
+// Redimensionnement libre : le tracker s'adapte à la largeur qui lui reste (zoom automatique) ; la carte a sa propre taille
+function fitToWindow() {
+  const prevMax = appEl.style.maxWidth;
+  appEl.style.zoom = 1; appEl.style.maxWidth = "none";
+  window.prepareMap?.();   // carte en haut / en bas : les onglets passent en colonnes
+  placeSections();
+  const natural = appEl.offsetWidth;
+  appEl.style.maxWidth = prevMax;
+  const free = window.placeMap ? window.placeMap() : document.documentElement.clientWidth;
+  const z = Math.max(0.2, Math.min(4, free / natural));
+  appEl.style.zoom = z;
+  appEl.querySelectorAll(":scope > header, :scope > #themepanel").forEach(el => { el.style.zoom = 1 / z; });
+  placeSections();   // la hauteur de l'en-tête a changé
+  window.afterZoom?.();   // la carte prend la hauteur qui reste
+}
+window.addEventListener("resize", fitToWindow);
+function applyOrder() {
+  order.forEach(id => appEl.appendChild(document.getElementById(id)));
+  localStorage.setItem(ORDER_PREF, JSON.stringify(order));
+  updateLayout();
+}
+function toggleSide(id) {
+  sides = sides.includes(id) ? sides.filter(x => x !== id) : [...sides, id];
+  localStorage.setItem(SIDES_PREF, JSON.stringify(sides));
+  updateLayout();
+}
+function moveSection(id, targetId, after) {
+  if (id === targetId) return;
+  order = order.filter(x => x !== id);
+  const i = order.indexOf(targetId);
+  order.splice(after ? i + 1 : i, 0, id);
+  applyOrder();
+}
+function stepSection(id, dir) {
+  // saute les onglets masqués (clés / ER Dungeon cachés)
+  let i = order.indexOf(id) + dir;
+  while (i >= 0 && i < order.length && document.getElementById(order[i]).style.display === "none") i += dir;
+  if (i < 0 || i >= order.length) return;
+  moveSection(id, order[i], dir > 0);
+}
+
+SECTION_IDS.forEach(id => {
+  const sec = document.getElementById(id);
+  const bar = document.createElement("div");
+  bar.className = "sechandle";
+  bar.innerHTML = `<span class="grip" title="Maintenir le clic et glisser pour déplacer cet onglet">⠿ ${SECTION_NAMES[id]}</span><button class="side-only left" title="Déplacer à gauche">◀</button><button class="side-only right" title="Déplacer à droite">▶</button><button class="up" title="Monter">▲</button><button class="down" title="Descendre">▼</button><button class="sidebtn" title="Côte à côte / pleine largeur">◫</button>${OPTIONAL_BTN[id] ? `<button class="hide" title="Retirer cet onglet (le bouton en haut le remet)">✕</button>` : ""}`;
+  sec.insertBefore(bar, sec.firstChild);
+  bar.querySelector(".left").addEventListener("click", () => stepSection(id, -1));
+  bar.querySelector(".right").addEventListener("click", () => stepSection(id, +1));
+  bar.querySelector(".sidebtn").addEventListener("click", () => toggleSide(id));
+  const hideBtn = bar.querySelector(".hide");
+  if (hideBtn) hideBtn.addEventListener("click", () => document.getElementById(OPTIONAL_BTN[id]).click());
+  bar.querySelector(".up").addEventListener("click", () => stepSection(id, -1));
+  bar.querySelector(".down").addEventListener("click", () => stepSection(id, +1));
+});
+applyOrder();
+
+// Déplacement à la souris (cadenas ouvert) : maintenir le clic sur un onglet, le glisser sur un autre, relâcher.
+let drag = null;
+const sectionAt = (x, y) => document.elementFromPoint(x, y)?.closest("#app > section");
+const clearMarks = () => document.querySelectorAll("section").forEach(s => s.classList.remove("dragover", "dragging"));
+function markTarget() {
+  const target = sectionAt(drag.x, drag.y);
+  clearMarks();
+  document.getElementById(drag.id).classList.add("dragging");
+  if (target && target.id !== drag.id) target.classList.add("dragover");
+}
+function autoScroll() {   // près du haut ou du bas de la fenêtre, la page défile
+  if (!drag || !drag.moved) return;
+  const dy = drag.y < 60 ? -14 : drag.y > window.innerHeight - 60 ? 14 : 0;
+  if (dy) { window.scrollBy(0, dy); markTarget(); }
+  requestAnimationFrame(autoScroll);
+}
+function endDrag() {
+  drag = null; clearMarks(); document.body.classList.remove("dragmode");
+}
+appEl.addEventListener("pointerdown", e => {
+  const sec = e.target.closest("#app > section");
+  if (e.button !== 0 || !sec || !document.body.classList.contains("unlocked") || e.target.closest("button, input, textarea")) return;
+  drag = { id: sec.id, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, moved: false };
+});
+window.addEventListener("pointermove", e => {
+  if (!drag) return;
+  drag.x = e.clientX; drag.y = e.clientY;
+  if (!drag.moved) {
+    if (Math.hypot(drag.x - drag.x0, drag.y - drag.y0) < 6) return;   // simple clic : on ne déplace pas
+    drag.moved = true; document.body.classList.add("dragmode"); requestAnimationFrame(autoScroll);
+  }
+  markTarget();
+});
+window.addEventListener("pointerup", e => {
+  if (!drag) return;
+  const { id, moved } = drag, target = moved && sectionAt(e.clientX, e.clientY);
+  endDrag();
+  if (!moved) return;
+  // le relâchement ne doit pas cocher l'objet qui se trouve sous la souris
+  const swallow = ev => { ev.stopPropagation(); ev.preventDefault(); };
+  window.addEventListener("click", swallow, true);
+  setTimeout(() => window.removeEventListener("click", swallow, true), 0);
+  // l'onglet prend la place de celui sur lequel on le lâche
+  if (target && target.id !== id) moveSection(id, target.id, order.indexOf(id) < order.indexOf(target.id));
+});
+window.addEventListener("pointercancel", endDrag);
+// Chaque onglet « côte à côte » va dans la colonne la moins remplie ; un onglet pleine largeur ferme les 2 colonnes.
+function placeSections() {
+  const header = appEl.querySelector(":scope > header");
+  const secs = [...appEl.querySelectorAll(":scope > section")];
+  [header, ...secs].forEach(el => { el.style.gridRow = ""; el.style.gridColumn = ""; el.style.alignSelf = ""; });
+  if (!appEl.classList.contains("wide2") || appEl.classList.contains("strip")) return;
+  const shown = secs.filter(s => s.style.display !== "none");
+  [header, ...shown].forEach(el => el.style.alignSelf = "start");   // pour mesurer la hauteur naturelle
+  const heights = new Map([header, ...shown].map(el => [el, Math.ceil(el.offsetHeight * (+el.style.zoom || 1))]));
+  const place = (el, col, start, span) => { el.style.gridColumn = col; el.style.gridRow = `${start + 1} / span ${span}`; el.style.alignSelf = ""; };
+  place(header, "1 / -1", 0, heights.get(header));
+  let h = [heights.get(header), heights.get(header)], last = [null, null];
+  const close = () => {   // la colonne la plus courte est étirée jusqu'en bas
+    const end = Math.max(...h);
+    last.forEach((item, c) => { if (item && h[c] < end) item.el.style.gridRow = `${item.start + 1} / ${end + 1}`; });
+    h = [end, end]; last = [null, null];
+  };
+  shown.forEach(el => {
+    const size = heights.get(el);
+    if (el.classList.contains("side")) {
+      const c = h[0] <= h[1] + 60 ? 0 : 1;   // à peu près égales : on remplit d'abord à gauche
+      place(el, String(c + 1), h[c], size);
+      last[c] = { el, start: h[c] }; h[c] += size;
+    } else {
+      close();
+      place(el, "1 / -1", h[0], size);
+      h = [h[0] + size, h[0] + size];
+    }
+  });
+  close();
+}
+// Un contenu qui change de hauteur (cadenas, notes agrandies…) relance le placement
+let placing = 0;
+const sizeWatch = new ResizeObserver(() => { cancelAnimationFrame(placing); placing = requestAnimationFrame(fitToWindow); });
+SECTION_IDS.forEach(id => [...document.getElementById(id).children].forEach(child => sizeWatch.observe(child)));
+
+const lockBtn = document.getElementById("lock"), resetOrderBtn = document.getElementById("resetorder");
+function applyLock(locked) {
+  document.body.classList.toggle("unlocked", !locked);
+  lockBtn.textContent = locked ? "🔒" : "🔓 Déplacer";
+  lockBtn.classList.toggle("active", !locked);
+  resetOrderBtn.style.display = locked ? "none" : "";
+  localStorage.setItem(LOCK_PREF, locked ? "1" : "0");
+}
+applyLock(localStorage.getItem(LOCK_PREF) !== "0");   // verrouillé par défaut
+lockBtn.addEventListener("click", () => applyLock(document.body.classList.contains("unlocked")));  // déverrouillé -> verrouille, et inversement
+resetOrderBtn.addEventListener("click", () => { order = [...SECTION_IDS]; sides = []; localStorage.setItem(SIDES_PREF, "[]"); applyOrder(); });
+
+// Reset
+document.getElementById("reset").addEventListener("click", () => {
+  if (!confirm("Tout réinitialiser ?")) return;
+  state = {}; window.applyStartingItems?.(); save(); location.reload();
+});
+</script>
+<script src="ss_data.js"></script>
+<script>
+// ---------- Case Départ : où la partie commence et sur quelle statue on atterrit ----------
+(() => {
+  const box = document.getElementById("g-spawn");
+  const PROVINCES = { "The Sky": "Ciel", "Faron Province": "Faron", "Eldin Province": "Eldin", "Lanayru Province": "Lanelle" };
+  function choice(key, label, first, spots, grouped) {
+    const wrap = document.createElement("label");
+    wrap.className = "opt";
+    wrap.textContent = label;
+    const sel = document.createElement("select");
+    sel.append(new Option(first, ""));
+    const groups = {};
+    spots.forEach(s => {
+      let parent = sel;
+      if (grouped) {
+        parent = groups[s.p];
+        if (!parent) { parent = groups[s.p] = document.createElement("optgroup"); parent.label = PROVINCES[s.p] || s.p || "Autre"; sel.append(parent); }
+      }
+      parent.append(new Option(s.n, s.id));
+    });
+    sel.value = state[key] || "";
+    sel.addEventListener("change", () => { if (sel.value) state[key] = sel.value; else delete state[key]; save(); });
+    wrap.appendChild(sel);
+    box.appendChild(wrap);
+    return wrap;
+  }
+  const normal = SSDATA.vanilla["\\Start"];
+  choice("start", "Point de départ", "Chambre de Link (normal)", SSDATA.starts.filter(s => s.id !== normal), true);
+  // Statues d'arrivée : la même liste dans la case Départ et sur la carte de chaque province
+  const selects = [];
+  window.statueSelect = province => {
+    const sel = document.createElement("select"), key = "statue_" + province;
+    sel.title = `Statue sur laquelle on atterrit : ${PROVINCES[province]}`;
+    sel.append(new Option("", ""), ...SSDATA.statues[province].list.map(s => new Option(s.n.replace(/( -)? Statue Entrance$/, ""), s.id)));
+    sel.addEventListener("change", () => { if (sel.value) state[key] = sel.value; else delete state[key]; save(); showStatues(); });
+    selects.push({ sel, key });
+    return sel;
+  };
+  window.showStatues = () => selects.forEach(({ sel, key }) => {
+    sel.options[0].text = cfg.statues ? "Statue : ??? (pas connue)" : "Statue : normale";
+    sel.value = state[key] || "";
+  });
+  Object.keys(SSDATA.statues).forEach(province => {
+    const wrap = document.createElement("label");
+    wrap.className = "opt";
+    wrap.textContent = `Statue d'arrivée : ${PROVINCES[province]}`;
+    wrap.appendChild(statueSelect(province));
+    box.appendChild(wrap);
+  });
+  showStatues();
+})();
+</script>
+<script src="ss_options.js"></script>
+<script>
+// ---------- Preset : un setting string du randomizer règle la seed et masque les lieux exclus ----------
+(() => {
+  // lève une erreur si la chaîne n'est pas un setting string 2.2.0. Deux formats existent : les versions 2.2.0
+  // publiées (defs220), la version de développement 2.2.0_c654001 (defs) et celle des réglages Remlits
+  // (defsRemlits) ; l'ordre d'essai compte.
+  function decode(link) {
+    let error;
+    for (const defs of [SSOPT.defs220, SSOPT.defs, SSOPT.defsRemlits]) {
+      try { return decodeWith(link, defs); } catch (e) { error = e; }
+    }
+    throw error;
+  }
+  function decodeWith(link, defs) {
+    const b64 = link.trim().split("#")[0];
+    const bytes = Uint8Array.from(atob(b64 + "=".repeat((4 - b64.length % 4) % 4)), c => c.charCodeAt(0));
+    let pos = 0;
+    const read = n => {
+      let v = 0;
+      for (let k = 0; k < n; k++, pos++) {
+        if (pos >= bytes.length * 8) throw new Error("trop court");
+        v |= ((bytes[pos >> 3] >> (pos & 7)) & 1) << k;
+      }
+      return v;
+    };
+    const out = {};
+    defs.forEach(([name, type, a, b]) => {
+      if (type === "b") out[name] = read(1) === 1;
+      else if (type === "i") out[name] = read(a);
+      else if (type === "s") { out[name] = b[read(a)]; if (out[name] === undefined) throw new Error("valeur inconnue"); }
+      else out[name] = a.filter(() => read(1));
+    });
+    if (bytes.length * 8 - pos > 8) throw new Error("trop long");   // le randomizer ajoute un octet de fin
+    return out;
+  }
+  function toSettings(o) {
+    const er = o["randomize-entrances"];
+    return {
+      dungeonCount: o["required-dungeon-count"], emptyUnrequired: o["empty-unrequired-dungeons"],
+      triforceRequired: o["triforce-required"], triforceShuffle: o["triforce-shuffle"],
+      gotSword: o["got-sword-requirement"], gotDungeon: o["got-dungeon-requirement"], gotStart: o["got-start"],
+      thunderhead: o["open-thunderhead"], openEt: o["open-et"] === "Open" || o["open-et"] === true, openLmf: o["open-lmf"], lake: o["open-lake-floria"],
+      shop: o.shopsanity, rupees: o.rupeesanity, tadtones: o.tadtonesanity,
+      treasure: o["treasuresanity-in-silent-realms"] ? o["trial-treasure-amount"] : 0,
+      gondo: o["gondo-upgrades"], upgradedStrike: o["upgraded-skyward-strike"], fsLava: o["fs-lava-flow"],
+      randomPuzzles: o["random-puzzles"], bitFix: o["bit-patches"] === "Fix BiT Crashes", hotCave: o["damage-multiplier"] < 12,
+      erDungeons: er === "None" ? "none" : er.endsWith("Sky Keep") ? "all" : "dungeons",
+      erTrials: o["randomize-trials"], statues: o["random-start-statues"],
+    };
+  }
+  // objets de départ (ceux tirés au hasard par le randomizer ne sont pas devinables)
+  function startingItems(o) {
+    const items = {};
+    const add = (id, n = 1) => { if (n > 0) items[id] = (items[id] || 0) + n; };
+    o["starting-items"].forEach(name => {
+      if (name.endsWith("Song of the Hero Part")) add("Song of the Hero");
+      else if (!name.endsWith(" Map")) add(name);
+    });
+    add("Progressive Sword", SWORDS.indexOf(o["starting-sword"]) + 1);
+    add("Gratitude Crystals", o["starting-crystal-packs"] * 5);
+    add("Empty Bottle", o["starting-bottles"]);
+    if (o.tadtonesanity) add("Group of Tadtones", o["starting-tadtones"]);
+    return items;
+  }
+  window.applyStartingItems = () => Object.entries(cfg.starting || {}).forEach(([id, n]) => {
+    const value = CELLS[id] ? Math.min(n, CELLS[id].max) : n;
+    if ((Number(state[id]) || 0) < value) state[id] = value;
+  });
+
+  const box = document.createElement("div");
+  box.className = "opt preset";
+  box.style.gridColumn = "1 / -1";
+  box.innerHTML = `Preset <span style="display:flex;gap:4px;align-items:center"><select><option value="">Aucun / personnalisé</option></select><button type="button" class="del" title="Enlever le preset choisi">✕</button><button type="button" class="back" title="Remettre les presets enlevés">↺</button></span>
+    <input type="text" placeholder="Coller un setting string (version 2.2.0)" spellcheck="false">
+    <button type="button" class="apply">Appliquer</button>
+    <span style="display:flex;gap:4px"><input type="text" class="name" maxlength="40" placeholder="Nom de mon preset" spellcheck="false"><button type="button" class="keep" title="Garde les réglages en cours dans la liste">Enregistrer</button></span> <span class="info"></span>`;
+  const sel = box.querySelector("select"), input = box.querySelector("input"), info = box.querySelector(".info");
+  const button = box.querySelector(".apply"), del = box.querySelector(".del"), back = box.querySelector(".back");
+  const HIDDEN = "willxtracker.ss.hidden";
+  let hidden = [];
+  try { hidden = JSON.parse(localStorage.getItem(HIDDEN)) || []; } catch {}
+  // « Mes presets » : une copie des réglages, gardée à part
+  const MINE = "willxtracker.ss.presets", KEPT = [...OPTIONS.map(o => o[0]), "preset", "excluded", "starting"];
+  let mine = {};
+  try { mine = JSON.parse(localStorage.getItem(MINE)) || {}; } catch {}
+  const keepMine = () => localStorage.setItem(MINE, JSON.stringify(mine));
+  function drawPresets() {
+    sel.length = 1;
+    sel.querySelectorAll("optgroup").forEach(g => g.remove());
+    const groups = [["Officiels", Object.entries(SSOPT.presets).filter(([name]) => !hidden.includes(name))],
+      ["Mes presets", Object.keys(mine).map(name => [name, "mine:" + name])]];
+    groups.forEach(([label, list]) => {
+      if (!list.length) return;
+      const g = document.createElement("optgroup");
+      g.label = label;
+      list.forEach(([name, value]) => g.append(new Option(name, value)));
+      sel.append(g);
+    });
+    const wanted = mine[cfg.mine] ? "mine:" + cfg.mine : cfg.preset;
+    sel.value = [...sel.options].some(o => o.value === wanted) ? wanted : "";
+    del.disabled = !sel.value;
+    back.hidden = !hidden.length;
+  }
+  const keepHidden = () => { localStorage.setItem(HIDDEN, JSON.stringify(hidden)); drawPresets(); };
+  del.addEventListener("click", () => {
+    const name = sel.options[sel.selectedIndex]?.text;
+    if (sel.value.startsWith("mine:")) {
+      if (!confirm(`Supprimer ton preset « ${name} » ?\nIl ne pourra pas être récupéré.`)) return;
+      delete mine[name]; delete cfg.mine; saveCfg(); keepMine(); drawPresets(); return;
+    }
+    if (!sel.value || !confirm(`Enlever « ${name} » de la liste ? Le bouton ↺ le remettra.`)) return;
+    hidden.push(name);
+    keepHidden();
+  });
+  back.addEventListener("click", () => { hidden = []; keepHidden(); });
+  input.value = cfg.preset || "";
+  drawPresets();
+  if (cfg.excluded?.length) info.textContent = `${cfg.excluded.length} lieux exclus`;
+  const apply = () => {
+    const link = input.value.trim();
+    delete cfg.mine;
+    if (!link) { delete cfg.preset; delete cfg.excluded; delete cfg.starting; saveCfg(); location.reload(); return; }
+    let o;
+    try { o = decode(link); } catch { info.textContent = "Setting string non reconnu (version 2.2.0 attendue)"; return; }
+    Object.assign(cfg, toSettings(o), { preset: link.split("#")[0], excluded: o["excluded-locations"], starting: startingItems(o) });
+    saveCfg();
+    applyStartingItems();
+    save();
+    location.reload();
+  };
+  sel.addEventListener("change", () => {
+    if (!sel.value.startsWith("mine:")) { input.value = sel.value; apply(); return; }
+    const name = sel.value.slice(5);
+    delete cfg.preset; delete cfg.excluded; delete cfg.starting;
+    Object.assign(cfg, mine[name], { mine: name });
+    saveCfg(); applyStartingItems(); save(); location.reload();
+  });
+  box.querySelector(".keep").addEventListener("click", () => {
+    const field = box.querySelector(".name"), name = field.value.trim();
+    if (!name) return field.focus();
+    if (name in SSOPT.presets) return alert("Ce nom est déjà un preset officiel.");
+    if (mine[name] && !confirm(`Remplacer le preset « ${name} » ?`)) return;
+    mine[name] = Object.fromEntries(KEPT.filter(k => k in cfg).map(k => [k, cfg[k]]));
+    cfg.mine = name;
+    saveCfg(); keepMine(); field.value = ""; drawPresets();
+    info.textContent = `Preset « ${name} » enregistré.`;
+  });
+  button.addEventListener("click", apply);
+  document.getElementById("g-set").prepend(box);
+})();
+</script>
+<script src="ss_map.js"></script>
+<script>
+// ---------- Auto-tracking : le pont lit la mémoire du jeu dans Dolphin (ss_dolphin.py) ----------
+(() => {
+  const PREF = "willxtracker.ss.auto", btn = document.getElementById("auto");
+  const WHY = {
+    dolphin: "lance Dolphin", game: "lance Skyward Sword (US 1.00) dans Dolphin",
+    title: "charge ta partie", windows: "Windows seulement",
+  };
+  const checkIds = {};
+  SSDATA.checks.forEach(c => checkIds[c.n] = c.id);
+  let on = false, timer = null, busy = false;
+  function status(text, level) {   // level : off | ok | wait | err
+    btn.textContent = text;
+    btn.classList.toggle("active", level === "ok");
+    btn.style.background = level === "wait" ? "#8a6a1c" : level === "err" ? "#7a2a2a" : "";
+  }
+  // On ne fait qu'ajouter : ce qui a été noté à la main (ou une clé déjà utilisée) n'est jamais retiré
+  function apply(s) {
+    let changed = false;
+    Object.entries(s.items).forEach(([id, v]) => {
+      const cell = CELLS[id], value = cell ? Math.min(v, cell.max) : v;
+      if ((Number(state[id]) || 0) >= value) return;
+      state[id] = value;
+      cell?.update();
+      changed = true;
+    });
+    const done = state.checked || (state.checked = {});
+    s.checks.forEach(name => {
+      const id = checkIds[name];
+      if (id && !done[id]) { done[id] = 1; changed = true; }
+    });
+    if (!changed) return;
+    save();
+    window.showTriforce?.();
+    window.ssRefresh?.();
+  }
+  async function tick() {
+    if (busy) return;
+    busy = true;
+    try {
+      const s = await (await fetch("/ss", { cache: "no-store" })).json();
+      if (!on) return;
+      if (s.fresh) { apply(s); status("Auto-tracking : ON · jeu connecté", "ok"); }
+      else status("Auto-tracking : ON · " + (WHY[s.why] || "en attente"), "wait");
+    } catch {
+      if (on) status("Auto-tracking : ON · WillxTracker.exe requis", "err");
+    } finally { busy = false; }
+  }
+  function toggle(value) {
+    on = value;
+    localStorage.setItem(PREF, on ? "1" : "0");
+    clearInterval(timer);
+    if (on) { status("Auto-tracking : ON · connexion…", "wait"); tick(); timer = setInterval(tick, 1000); }
+    else status("Auto-tracking : OFF", "off");
+  }
+  btn.addEventListener("click", () => toggle(!on));
+  toggle(localStorage.getItem(PREF) === "1");
+})();
+</script>
+<script src="size_ctrl.js"></script>
+<script>SizeCtrl.init("ss");</script>
+<script src="free_layout.js"></script>
+<script>FreeMode.init({ id: "ss", container: "#app", drag: "section", fitWidth: true });</script>
+<script src="sec_size.js"></script>
+<script src="ap_client.js"></script>
+</body>
+</html>

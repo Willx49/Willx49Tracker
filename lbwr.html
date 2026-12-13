@@ -1,0 +1,1897 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>WillxTracker – ALBWR</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Toutes les couleurs viennent de variables : elles sont posées par le JS (menu Thème).
+     Les valeurs ci-dessous = thème « Base » (affichage avant que le JS ne démarre). */
+  :root { --cell: 64px; --gap: 6px;
+    --page: #111111; --hdr-bg: #1b1b24; --hdr-line: #333333; --txt: #ffffff; --accent: #ffd9a8;
+    --btn: #333333; --btn-txt: #dddddd; --btn-line: #555555; --btn-hover: #aa3333; --on: #1f6b57; --on-line: #3fb391; --on-hover: #2a8a70;
+    --sec-line: #000000; --sec-line-w: 2px; --sec-shadow: none;
+    --cell-bg: rgba(0,0,0,.28); --cell-ring: transparent; --cell-hover: rgba(255,255,255,.12);
+    --medal-bg: rgba(0,0,0,.35); --medal-line: rgba(255,255,255,.15);
+    --frame: transparent; --frame-w: 0px; --app-shadow: none; --weave: linear-gradient(transparent, transparent);
+    --items-a: #2a2145; --items-b: #2a2145; --dungeons-a: #14463f; --dungeons-b: #14463f; --vanes-a: #1f3f4a; --vanes-b: #1f3f4a; --rewards-a: #4a2a1f; --rewards-b: #4a2a1f; --hints-a: #3a2440; --hints-b: #3a2440; }
+  * { box-sizing: border-box; user-select: none; -webkit-user-drag: none; }
+  body { margin: 0; background: var(--page); color: #fff; font-family: "Segoe UI", sans-serif; display: flex; justify-content: center; }
+  #app { position: relative; max-width: 100vw; border-left: var(--frame-w) solid var(--frame); border-right: var(--frame-w) solid var(--frame); box-shadow: var(--app-shadow); }
+  header { flex-wrap: wrap; gap: 4px 8px; display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: var(--hdr-bg); border-bottom: var(--sec-line-w) solid var(--hdr-line); color: var(--txt); font-size: 13px; }
+  header button { background: var(--btn); color: var(--btn-txt); border: 1px solid var(--btn-line); border-radius: 4px; padding: 3px 8px; cursor: pointer; }
+  header button:hover { background: var(--btn-hover); }
+  header button.tgl { opacity: .6; }
+  header button.tgl.active { opacity: 1; background: var(--on); border-color: var(--on-line); }
+  header button.tgl:hover { background: var(--on-hover); }
+  .entgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+  .entrow { display: flex; align-items: center; gap: 4px; background: var(--cell-bg); box-shadow: inset 0 0 0 1px var(--cell-ring); border-radius: 6px; padding: 3px 6px; cursor: pointer; font: bold 12px "Segoe UI", sans-serif; }
+  .entrow:hover { background: var(--cell-hover); }
+  .entrow .from { color: var(--accent); min-width: 54px; }
+  .entrow .arrow { opacity: .6; }
+  .entrow .to { margin-left: auto; text-align: right; color: #777; }
+  .entrow .to.set { color: #fff; }
+  section { padding: 10px 14px; border-bottom: var(--sec-line-w) solid var(--sec-line); box-shadow: var(--sec-shadow); }
+  .grid { display: grid; grid-template-columns: repeat(6, var(--cell)); gap: var(--gap); justify-content: center; }
+  .grid.stones { grid-template-columns: repeat(3, var(--cell)); gap: 22px; }
+  .medalbox { margin-top: 6px; padding: 10px 6px 0; background: var(--medal-bg); border: 2px solid var(--medal-line); border-radius: 10px; }
+  #items { background-image: var(--weave), linear-gradient(var(--items-a), var(--items-b)); }
+  #dungeons { background-image: var(--weave), linear-gradient(var(--dungeons-a), var(--dungeons-b)); }
+  #vanes { background-image: var(--weave), linear-gradient(var(--vanes-a), var(--vanes-b)); }
+  #rewards { background-image: var(--weave), linear-gradient(var(--rewards-a), var(--rewards-b)); }
+  #hints { background-image: var(--weave), linear-gradient(var(--hints-a), var(--hints-b)); }
+  #g-vanes { grid-template-columns: repeat(4, var(--cell)); }
+  #g-rewards { grid-template-columns: repeat(5, var(--cell)); }
+  .cell { position: relative; width: var(--cell); height: var(--cell); border-radius: 6px; background: var(--cell-bg); box-shadow: inset 0 0 0 1px var(--cell-ring); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .cell:hover { background: var(--cell-hover); }
+  .cell img { width: 92%; height: 92%; object-fit: contain; pointer-events: none; transition: filter .15s; }
+  .cell.off img { filter: grayscale(1) brightness(.35) contrast(.9); }
+  .cell.gold img { filter: drop-shadow(0 0 5px #ffd54a) saturate(1.3); }
+  .badge { position: absolute; right: 2px; bottom: 0; font: bold 15px/1 "Segoe UI", sans-serif; color: #fff; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; pointer-events: none; }
+  .badge.max { color: #7dff7d; }
+  .gotext { display: none; font: 900 13px/1.05 "Segoe UI", sans-serif; letter-spacing: 1px; text-align: center; color: #9a9a9a; pointer-events: none; }
+  .cell.gomode.off .gotext { display: block; }
+  .cell.gomode.off img { display: none; }
+  .cell.gomode:not(.off) { background: radial-gradient(circle, rgba(255,40,40,.35), rgba(0,0,0,.28) 70%); animation: gobox 1.2s ease-in-out infinite; }
+  .cell.gomode:not(.off) img { width: 100%; height: 100%; }
+  @keyframes gobox { 0%,100% { box-shadow: 0 0 4px 0 rgba(255,40,40,.5); } 50% { box-shadow: 0 0 14px 3px rgba(255,40,40,.95); } }
+  .cell.cap .badge { bottom: 13px; }
+  .cell.wide { grid-column: span 2; width: auto; gap: 6px; justify-content: center; }
+  .cell.wide img { width: 56px; height: 56px; }
+  .cell.wide .badge { position: static; font-size: 30px; min-width: 60px; text-align: left; }
+  .chk { position: absolute; top: 1px; right: 1px; width: 20px; height: 20px; border-radius: 50%; background: #1fae4b; border: 2px solid #fff; color: #fff; font: bold 13px/1 "Segoe UI", sans-serif; display: none; align-items: center; justify-content: center; box-shadow: 0 0 4px #000; pointer-events: none; }
+  .cell.rw { margin-bottom: 16px; }
+  /* Nom écrit DANS la case (les écarts entre rangées restent identiques partout) */
+  .cell.cap img { width: 74%; height: 74%; margin-bottom: 13px; }
+  .cell.cap .rwlabel { top: auto; bottom: 1px; margin-top: 0; left: 0; right: 0; font-size: 10px; letter-spacing: 0; }
+  .rwlabel { position: absolute; left: -4px; right: -4px; top: 100%; margin-top: 2px; text-align: center; font: bold 11px/1 "Segoe UI", sans-serif; letter-spacing: .5px; color: var(--txt); text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; pointer-events: none; white-space: nowrap; }
+  .label { position: absolute; left: 0; right: 0; bottom: -1px; text-align: center; font: bold 9px/1 "Segoe UI", sans-serif; color: #ddd; text-shadow: 1px 1px 0 #000; pointer-events: none; }
+  .keyrow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 10px; }
+  .dungeon { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .dungeon .name { font: bold 11px "Segoe UI", sans-serif; letter-spacing: 1px; color: var(--txt); text-shadow: 1px 1px 0 #000; }
+  .dungeon .pair { display: flex; gap: 4px; justify-content: center; width: 100%; }
+  /* les 4 cases rétrécissent au besoin pour tenir dans leur colonne (grande clé visible au complet) */
+  .dungeon .cell { flex: 0 1 52px; min-width: 0; width: 52px; height: auto; aspect-ratio: 1; }
+  .heartbox { grid-column: span 2; display: flex; gap: var(--gap); }
+  /* ---------- Menu Thème ---------- */
+  #themepanel { display: none; position: absolute; z-index: 60; top: 44px; right: 6px; left: 6px; background: #1d1d22; color: #eee; border: 2px solid #777; border-radius: 10px; padding: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.8); font: 13px "Segoe UI", sans-serif; }
+  #themepanel.open { display: block; }
+  #themepanel h4 { margin: 0 0 6px; font-size: 13px; letter-spacing: .5px; }
+  #themepanel .tabs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+  #themepanel .tabs button { background: #34343c; color: #eee; border: 1px solid #666; border-radius: 6px; padding: 4px 9px; cursor: pointer; }
+  #themepanel .tabs button.sel { background: #2f7d5f; border-color: #8be0b8; font-weight: bold; }
+  #themepanel .note { opacity: .75; font-size: 12px; margin: 4px 0 8px; }
+  #themepanel .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 14px; }
+  #themepanel label.col { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  #themepanel input[type=color] { width: 40px; height: 24px; padding: 0; border: 1px solid #888; border-radius: 4px; background: none; cursor: pointer; }
+  #themepanel .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+  #themepanel .row button.act { background: #34343c; color: #eee; border: 1px solid #666; border-radius: 6px; padding: 3px 9px; cursor: pointer; }
+  #themepanel .row button.act:hover { background: #2a8a70; }
+  #themepanel .custom-only { display: none; }
+  #themepanel.iscustom .custom-only { display: block; }
+  #themepanel.iscustom .preset-only { display: none; }
+  #themepanel .gomodes button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 70px; font-size: 11px; }
+  #themepanel .gomodes img { width: 36px; height: 36px; object-fit: contain; }
+  #themepanel h4.sep { margin-top: 12px; border-top: 1px solid #555; padding-top: 8px; }
+  /* ---------- Déplacement des onglets ---------- */
+  .sechandle { display: none; align-items: center; gap: 6px; margin: -4px -8px 8px; padding: 3px 8px; background: rgba(0,0,0,.55); border-radius: 6px; font: bold 12px "Segoe UI", sans-serif; color: #fff; }
+  .sechandle .grip { cursor: grab; flex: 1; letter-spacing: 1px; }
+  .sechandle .grip:active { cursor: grabbing; }
+  .sechandle button { background: #333; color: #fff; border: 1px solid #777; border-radius: 4px; padding: 0 8px; cursor: pointer; font-size: 13px; }
+  .sechandle button:hover { background: #2a8a70; }
+  body.unlocked .sechandle { display: flex; }
+  body.unlocked section { outline: 2px dashed rgba(255, 215, 120, .85); outline-offset: -4px; }
+  /* Disposition : onglets pleine largeur (centrés) ou côte à côte (2 par rangée) */
+  #app { --base-w: calc(var(--cell) * 6 + var(--gap) * 7 + 28px); display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; width: var(--base-w); }
+  #objsize { white-space: nowrap; }
+  #app.wide2 { width: calc(var(--base-w) * 2 + var(--frame-w) * 2); }
+  #app > header { flex: 0 0 100%; }
+  #app > section { flex: 0 0 100%; max-width: var(--base-w); margin-left: auto; margin-right: auto; }
+  #app > section.side { flex: 0 1 var(--base-w); margin: 0; }
+  /* Côte à côte : 2 colonnes qui s'empilent sans trou (positions calculées par placeSections) */
+  #app.wide2 { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1px; }
+  #app.wide2 > header { grid-column: 1 / -1; }
+  .sechandle .side-only { display: none; }
+  section.side .sechandle .side-only { display: inline-block; }
+  section.dragover-left { box-shadow: inset 6px 0 0 0 #ffd54a; }
+  section.dragover-right { box-shadow: inset -6px 0 0 0 #ffd54a; }
+  section.dragover-top { box-shadow: inset 0 6px 0 0 #ffd54a; }
+  section.dragover-bottom { box-shadow: inset 0 -6px 0 0 #ffd54a; }
+  section.dragging { opacity: .45; }
+  .toast { position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%); background: #000c; padding: 4px 10px; border-radius: 4px; font-size: 12px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  /* La mise à l'échelle est faite par fitToWindow : aucune autre limite de largeur (sinon bandes noires) */
+  html { scrollbar-gutter: stable; }
+  #app { max-width: none; }
+  body.unlocked section { cursor: grab; }
+  body.dragmode, body.dragmode * { cursor: grabbing !important; }
+  section.dragover { box-shadow: inset 0 0 0 6px #ffd54a; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <span title="clic gauche +, clic droit −"><button id="home" title="Revenir au choix du jeu" onclick="location.href='index.html'">◀ Autre tracker</button> <b>WillxTracker</b> · ALBWR</span>
+    <span><button id="togglemap" class="tgl" title="Afficher / masquer le Map-tracker">Map-tracker</button> <button id="toggledungeons" class="tgl" title="Afficher / masquer Donjons">Donjons</button> <button id="togglevanes" class="tgl" title="Afficher / masquer Girouettes">Girouettes</button> <button id="togglerewards" class="tgl" title="Afficher / masquer Maïamaïs">Maïamaïs</button> <button id="togglehint" class="tgl" title="Afficher / masquer Notes">Notes</button> <button id="lock"title="Verrouiller / déverrouiller le déplacement des onglets">🔒</button> <button id="resetorder" title="Remettre les onglets dans l'ordre d'origine" style="display:none">Ordre initial</button> <button id="theme" title="Thèmes et couleurs">Thème</button> <button id="reset">Reset</button></span>
+    <span id="objsize" title="Taille des cases d'objets">Objets <button data-obj="-5">−</button> <b></b> <button data-obj="5">+</button></span>
+  </header>
+  <div id="themepanel"></div>
+  <section id="items"><div class="grid" id="g-items"></div></section>
+  <section id="dungeons"><div class="keyrow" id="g-keys"></div></section>
+  <section id="vanes"><div class="grid" id="g-vanes"></div></section>
+  <section id="rewards"><div class="grid" id="g-rewards"></div></section>
+  <section id="hints"><div class="hintgrid" id="g-hint"></div></section>
+</div>
+<section id="map"><div id="mapview"></div></section>
+<div class="toast" id="toast"></div>
+
+<script>
+const IMG = f => f.startsWith("data:") ? f : `items/lbwr/${f}`;
+
+// type "stages": images[] indexés à partir de l'étape 1 (0 = éteint, affiche images[0] assombri)
+// type "count": un seul visuel, compteur 0..max
+const S = (id, name, images, extra = {}) => ({ id, name, type: "stages", images, ...extra });
+
+const C = (id, name, image, max, extra = {}) => ({ id, name, type: "count", image, max, ...extra });
+
+const ITEMS = [
+ {
+  "id": "sword",
+  "name": "Épée",
+  "type": "stages",
+  "images": [
+   "fsword.png",
+   "msword.png",
+   "msword2.png",
+   "msword3.png"
+  ],
+  "names": [
+   "Épée oubliée",
+   "Excalibur",
+   "Excalibur niv. 2",
+   "Excalibur niv. 3"
+  ]
+ },
+ {
+  "id": "tunic",
+  "name": "Tunique",
+  "type": "stages",
+  "images": [
+   "mail_green.png",
+   "mail_blue.png",
+   "mail_red.png"
+  ]
+ },
+ {
+  "id": "shield",
+  "name": "Bouclier",
+  "type": "stages",
+  "images": [
+   "shield.png",
+   "shield_hylian.png"
+  ]
+ },
+ {
+  "id": "lamp",
+  "name": "Lampe",
+  "type": "stages",
+  "images": [
+   "lamp.png",
+   "lamp_super.png"
+  ]
+ },
+ {
+  "id": "bow",
+  "name": "Arc",
+  "type": "stages",
+  "images": [
+   "bow.png",
+   "bow_nice.png",
+   "bow_light.png"
+  ]
+ },
+ {
+  "id": "boomerang",
+  "name": "Boomerang",
+  "type": "stages",
+  "images": [
+   "boomerang.png",
+   "boomerang_nice.png"
+  ]
+ },
+ {
+  "id": "hookshot",
+  "name": "Grappin",
+  "type": "stages",
+  "images": [
+   "hookshot.png",
+   "hookshot_nice.png"
+  ]
+ },
+ {
+  "id": "merge",
+  "name": "Bracelet de Lavio (fusion)",
+  "type": "stages",
+  "images": [
+   "bracelet.png",
+   "merge.png"
+  ]
+ },
+ {
+  "id": "glove",
+  "name": "Gant de force → titan",
+  "type": "stages",
+  "images": [
+   "power_glove.png",
+   "titans_mitt.png"
+  ]
+ },
+ {
+  "id": "boots",
+  "name": "Bottes de Pégase",
+  "type": "stages",
+  "images": [
+   "pegasus_boots.png"
+  ]
+ },
+ {
+  "id": "hammer",
+  "name": "Marteau",
+  "type": "stages",
+  "images": [
+   "hammer.png",
+   "hammer_nice.png"
+  ]
+ },
+ {
+  "id": "bombs",
+  "name": "Bombes",
+  "type": "stages",
+  "images": [
+   "bombs.png",
+   "bombs_nice.png"
+  ]
+ },
+ {
+  "id": "frod",
+  "name": "Baguette de feu",
+  "type": "stages",
+  "images": [
+   "frod.png",
+   "frod_nice.png"
+  ]
+ },
+ {
+  "id": "irod",
+  "name": "Baguette de glace",
+  "type": "stages",
+  "images": [
+   "irod.png",
+   "irod_nice.png"
+  ]
+ },
+ {
+  "id": "trod",
+  "name": "Baguette des tornades",
+  "type": "stages",
+  "images": [
+   "trod.png",
+   "trod_nice.png"
+  ]
+ },
+ {
+  "id": "srod",
+  "name": "Baguette des sables",
+  "type": "stages",
+  "images": [
+   "srod.png",
+   "srod_nice.png"
+  ]
+ },
+ {
+  "id": "flippers",
+  "name": "Palmes de Zora",
+  "type": "stages",
+  "images": [
+   "flippers.png"
+  ]
+ },
+ {
+  "id": "smooth_gem",
+  "name": "Pierre lisse",
+  "type": "stages",
+  "images": [
+   "smooth_gem.png"
+  ]
+ },
+ {
+  "id": "bee_badge",
+  "name": "Badge abeille",
+  "type": "stages",
+  "images": [
+   "bee_badge.png"
+  ]
+ },
+ {
+  "id": "scroll",
+  "name": "Parchemin d'endurance",
+  "type": "stages",
+  "images": [
+   "stamina_scroll.png"
+  ]
+ },
+ {
+  "id": "net",
+  "name": "Filet à insectes",
+  "type": "stages",
+  "images": [
+   "net.png",
+   "net_super.png"
+  ]
+ },
+ {
+  "id": "glasses",
+  "name": "Lunettes à indices",
+  "type": "stages",
+  "images": [
+   "hint_glasses.png"
+  ]
+ },
+ {
+  "id": "bell",
+  "name": "Cloche",
+  "type": "stages",
+  "images": [
+   "bell.png"
+  ]
+ },
+ {
+  "id": "bottle",
+  "name": "Flacon → abeille d'or",
+  "type": "stages",
+  "images": [
+   "bottle.png",
+   "bottle_bee_golden.png"
+  ]
+ },
+ {
+  "id": "trade",
+  "name": "Objet d'échange (lettre / lait)",
+  "type": "stages",
+  "images": [
+   "bottle_letter_milk.png",
+   "bottle_letter.png",
+   "bottle_milk_premium.png"
+  ]
+ },
+ {
+  "id": "pouch",
+  "name": "Sac",
+  "type": "stages",
+  "images": [
+   "pouch.png"
+  ]
+ },
+ {
+  "id": "foul",
+  "name": "Fruit puant",
+  "type": "stages",
+  "images": [
+   "fruit_foul.png"
+  ]
+ },
+ {
+  "id": "scoot",
+  "name": "Fruit fugace",
+  "type": "stages",
+  "images": [
+   "fruit_scoot.png"
+  ]
+ },
+ {
+  "id": "quake",
+  "name": "Séisme",
+  "type": "stages",
+  "images": [
+   "quake.png"
+  ]
+ },
+ {
+  "id": "great_spin",
+  "name": "Attaque tourbillon",
+  "type": "stages",
+  "images": [
+   "great_spin.png"
+  ]
+ },
+ {
+  "id": "bowoflight",
+  "name": "Arc de lumière",
+  "type": "stages",
+  "images": [
+   "bow_light.png"
+  ]
+ },
+ {
+  "id": "ore",
+  "name": "Minerai (Master Ore)",
+  "type": "count",
+  "image": "master_ore.png",
+  "max": 4
+ },
+ {
+  "id": "maiamai",
+  "name": "Maïamaïs (Maj+clic = ±10)",
+  "type": "count",
+  "image": "maiamai.png",
+  "max": 100
+ },
+ {
+  "id": "gomode",
+  "name": "Go Mode",
+  "type": "stages",
+  "images": [
+   "../Go_Mode.gif"
+  ],
+  "gomode": true
+ }
+];
+
+const DUNGEONS = [
+ {
+  "name": "SANCT. HYRULE",
+  "cells": [
+   {
+    "id": "sk_hs",
+    "name": "Petites clés – Sanctuaire d'Hyrule",
+    "type": "count",
+    "image": "key_small.png",
+    "max": 1
+   }
+  ]
+ },
+ {
+  "name": "SANCT. LORULE",
+  "cells": [
+   {
+    "id": "sk_ls",
+    "name": "Petites clés – Sanctuaire de Lorule",
+    "type": "count",
+    "image": "key_small.png",
+    "max": 1
+   }
+  ]
+ },
+ {
+  "name": "PALAIS DE L'EST",
+  "cells": [
+   {
+    "id": "rw_ep",
+    "name": "Récompense – Palais de l'Est",
+    "type": "stages",
+    "images": [
+     "sage_gulley.png",
+     "sage_oren.png",
+     "sage_seres.png",
+     "sage_osfala.png",
+     "sage_impa.png",
+     "sage_irene.png",
+     "sage_rosso.png",
+     "pendant_power.png",
+     "pendant_wisdom.png",
+     "pendant_courage.png"
+    ],
+    "names": [
+     "Gulley",
+     "Oren",
+     "Seres",
+     "Osfala",
+     "Impa",
+     "Irene",
+     "Rosso",
+     "Pendentif de Force",
+     "Pendentif de Sagesse",
+     "Pendentif du Courage"
+    ],
+    "offImage": "unknown.png"
+   },
+   {
+    "id": "cp_ep",
+    "name": "Boussole – Palais de l'Est",
+    "type": "stages",
+    "images": [
+     "compass.png"
+    ]
+   },
+   {
+    "id": "sk_ep",
+    "name": "Petites clés – Palais de l'Est",
+    "type": "count",
+    "image": "key_small.png",
+    "max": 2
+   },
+   {
+    "id": "bk_ep",
+    "name": "Grande clé – Palais de l'Est",
+    "type": "stages",
+    "images": [
+     "key_big.png"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "MAISON DES VENTS",
+  "cells": [
+   {
+    "id": "rw_hg",
+    "name": "Récompense – Maison des Vents",
+    "type": "stages",
+    "images": [
+     "sage_gulley.png",
+     "sage_oren.png",
+     "sage_seres.png",
+     "sage_osfala.png",
+     "sage_impa.png",
+     "sage_irene.png",
+     "sage_rosso.png",
+     "pendant_power.png",
+     "pendant_wisdom.png",
+     "pendant_courage.png"
+    ],
+    "names": [
+     "Gulley",
+     "Oren",
+     "Seres",
+     "Osfala",
+     "Impa",
+     "Irene",
+     "Rosso",
+     "Pendentif de Force",
+     "Pendentif de Sagesse",
+     "Pendentif du Courage"
+    ],
+    "offImage": "unknown.png"
+   },
+   {
+    "id": "cp_hg",
+    "name": "Boussole – Maison des Vents",
+    "type": "stages",
+    "images": [
+     "compass.png"
+    ]
+   },
+   {
+    "id": "sk_hg",
+    "name": "Petites clés – Maison des Vents",
+    "type": "count",
+    "image": "key_small.png",
+    "max": 4
+   },
+   {
+    "id": "bk_hg",
+    "name": "Grande clé – Maison des Vents",
+    "type": "stages",
+    "images": [
+     "key_big.png"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "TOUR D'HÉRA",
+  "cells": [
+   {
+    "id": "rw_th",
+    "name": "Récompense – Tour d'Héra",
+    "type": "stages",
+    "images": [
+     "sage_gulley.png",
+     "sage_oren.png",
+     "sage_seres.png",
+     "sage_osfala.png",
+     "sage_impa.png",
+     "sage_irene.png",
+     "sage_rosso.png",
+     "pendant_power.png",
+     "pendant_wisdom.png",
+     "pendant_courage.png"
+    ],
+    "names": [
+     "Gulley",
+     "Oren",
+     "Seres",
+     "Osfala",
+     "Impa",
+     "Irene",
+     "Rosso",
+     "Pendentif de Force",
+     "Pendentif de Sagesse",
+     "Pendentif du Courage"
+    ],
+    "offImage": "unknown.png"
+   },
+   {
+    "id": "cp_th",
+    "name": "Boussole – Tour d'Héra",
+    "type": "stages",
+    "images": [
+     "compass.png"
+    ]
+   },
+   {
+    "id": "sk_th",
+    "name": "Petites clés – Tour d'Héra",
+    "type": "count",
+    "image": "key_small.png",
+    "max": 2
+   },
+   {
+    "id": "bk_th",
+    "name": "Grande clé – Tour d'Héra",
+    "type": "stages",
+    "images": [
+     "key_big.png"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "PALAIS DES TÉNÈBRES",
+  "cells": [
+   {
+    "id": "rw_pd",
+    "name": "Récompense – Palais des Ténèbres",
+    "type": "stages",
+    "images": [
+     "sage_gulley.png",
+     "sage_oren.png",
+     "sage_seres.png",
+     "sage_osfala.png",
+     "sage_impa.png",
+     "sage_irene.png",
+     "sage_rosso.png",
+     "pendant_power.png",
+     "pendant_wisdom.png",
+     "pendant_courage.png"
+    ],
+    "names": [
+     "Gulley",
+     "Oren",
+     "Seres",
+     "Osfala",
+     "Impa",
+     "Irene",
+     "Rosso",
+     "Pendentif de Force",
+     "Pendentif de Sagesse",
+     "Pendentif du Courage"
+    ],
+    "offImage": "unknown.png"
+   },
+   {
+    "id": "cp_pd",
+    "name": "Boussole – Palais des Ténèbres",
+    "type": "stages",
+    "images": [
+     "compass.png"
+    ]
+   },
+   {
+    "id": "sk_pd",
+    "name": "Petites clés – Palais des Ténèbres",
+    "type": "count",
+    "image": "key_small.png",
+    "max": 4
+   },
+   {
+    "id": "bk_pd",
+    "name": "Grande clé – Palais des Ténèbres",
+    "type": "stages",
+    "images": [
+     "key_big.png"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "PALAIS DES MARAIS",
+  "cells": [
+   {
+    "id": "rw_sp",
+    "name": "Récompense – Palais des Marais",
+    "type": "stages",
+    "images": [
+     "sage_gulley.png",
+     "sage_oren.png",
+     "sage_seres.png",
+     "sage_osfala.png",
+     "sage_impa.png",
+     "sage_irene.png",
+     "sage_rosso.png",
+     "pendant_power.png",
+     "pendant_wisdom.png",
+     "pendant_courage.png"
+    ],
+    "names": [
+     "Gulley",
+     "Oren",
+     "Seres",
+     "Osfala",
+     "Impa",
+     "Irene",
+     "Rosso",
+     "Pendentif de Force",
+     "Pendentif de Sagesse",
+     "Pendentif du Courage"
+    ],
+    "offImage": "unknown.png"
+   },
+   {
+    "id": "cp_sp",
+    "name": "Boussole – Palais des Marais",
+    "type": "stages",
+    "images": [
+     "compass.png"
+    ]
+   },
+   {
+    "id": "sk_sp",
+    "name": "Petites clés – Palais des Marais",
+    "type": "count",
+    "image": "key_small.png",
+    "max": 4
+   },
+   {
+    "id": "bk_sp",
+    "name": "Grande clé – Palais des Marais",
+    "type": "stages",
+    "images": [
+     "key_big.png"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "BOIS SQUELETTE",
+  "cells": [
+   {
+    "id": "rw_sw",
+    "name": "Récompense – Bois Squelette",
+    "type": "stages",
+    "images": [
+     "sage_gulley.png",
+     "sage_oren.png",
+     "sage_seres.png",
+     "sage_osfala.png",
+     "sage_impa.png",
+     "sage_irene.png",
+     "sage_rosso.png",
+     "pendant_power.png",
+     "pendant_wisdom.png",
+     "pendant_courage.png"
+    ],
+    "names": [
+     "Gulley",
+     "Oren",
+     "Seres",
+     "Osfala",
+     "Impa",
+     "Irene",
+     "Rosso",
+     "Pendentif de Force",
+     "Pendentif de Sagesse",
+     "Pendentif du Courage"
+    ],
+    "offImage": "unknown.png"
+   },
+   {
+    "id": "cp_sw",
+    "name": "Boussole – Bois Squelette",
+    "type": "stages",
+    "images": [
+     "compass.png"
+    ]
+   },
+   {
+    "id": "sk_sw",
+    "name": "Petites clés – Bois Squelette",
+    "type": "count",
+    "image": "key_small.png",
+    "max": 3
+   },
+   {
+    "id": "bk_sw",
+    "name": "Grande clé – Bois Squelette",
+    "type": "stages",
+    "images": [
+     "key_big.png"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "REPAIRE DES VOLEURS",
+  "cells": [
+   {
+    "id": "rw_tt",
+    "name": "Récompense – Repaire des voleurs",
+    "type": "stages",
+    "images": [
+     "sage_gulley.png",
+     "sage_oren.png",
+     "sage_seres.png",
+     "sage_osfala.png",
+     "sage_impa.png",
+     "sage_irene.png",
+     "sage_rosso.png",
+     "pendant_power.png",
+     "pendant_wisdom.png",
+     "pendant_courage.png"
+    ],
+    "names": [
+     "Gulley",
+     "Oren",
+     "Seres",
+     "Osfala",
+     "Impa",
+     "Irene",
+     "Rosso",
+     "Pendentif de Force",
+     "Pendentif de Sagesse",
+     "Pendentif du Courage"
+    ],
+    "offImage": "unknown.png"
+   },
+   {
+    "id": "cp_tt",
+    "name": "Boussole – Repaire des voleurs",
+    "type": "stages",
+    "images": [
+     "compass.png"
+    ]
+   },
+   {
+    "id": "sk_tt",
+    "name": "Petites clés – Repaire des voleurs",
+    "type": "count",
+    "image": "key_small.png",
+    "max": 1
+   },
+   {
+    "id": "bk_tt",
+    "name": "Grande clé – Repaire des voleurs",
+    "type": "stages",
+    "images": [
+     "key_big.png"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "ROC DE LA TORTUE",
+  "cells": [
+   {
+    "id": "rw_tr",
+    "name": "Récompense – Roc de la Tortue",
+    "type": "stages",
+    "images": [
+     "sage_gulley.png",
+     "sage_oren.png",
+     "sage_seres.png",
+     "sage_osfala.png",
+     "sage_impa.png",
+     "sage_irene.png",
+     "sage_rosso.png",
+     "pendant_power.png",
+     "pendant_wisdom.png",
+     "pendant_courage.png"
+    ],
+    "names": [
+     "Gulley",
+     "Oren",
+     "Seres",
+     "Osfala",
+     "Impa",
+     "Irene",
+     "Rosso",
+     "Pendentif de Force",
+     "Pendentif de Sagesse",
+     "Pendentif du Courage"
+    ],
+    "offImage": "unknown.png"
+   },
+   {
+    "id": "cp_tr",
+    "name": "Boussole – Roc de la Tortue",
+    "type": "stages",
+    "images": [
+     "compass.png"
+    ]
+   },
+   {
+    "id": "sk_tr",
+    "name": "Petites clés – Roc de la Tortue",
+    "type": "count",
+    "image": "key_small.png",
+    "max": 3
+   },
+   {
+    "id": "bk_tr",
+    "name": "Grande clé – Roc de la Tortue",
+    "type": "stages",
+    "images": [
+     "key_big.png"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "PALAIS DU DÉSERT",
+  "cells": [
+   {
+    "id": "rw_dp",
+    "name": "Récompense – Palais du Désert",
+    "type": "stages",
+    "images": [
+     "sage_gulley.png",
+     "sage_oren.png",
+     "sage_seres.png",
+     "sage_osfala.png",
+     "sage_impa.png",
+     "sage_irene.png",
+     "sage_rosso.png",
+     "pendant_power.png",
+     "pendant_wisdom.png",
+     "pendant_courage.png"
+    ],
+    "names": [
+     "Gulley",
+     "Oren",
+     "Seres",
+     "Osfala",
+     "Impa",
+     "Irene",
+     "Rosso",
+     "Pendentif de Force",
+     "Pendentif de Sagesse",
+     "Pendentif du Courage"
+    ],
+    "offImage": "unknown.png"
+   },
+   {
+    "id": "cp_dp",
+    "name": "Boussole – Palais du Désert",
+    "type": "stages",
+    "images": [
+     "compass.png"
+    ]
+   },
+   {
+    "id": "sk_dp",
+    "name": "Petites clés – Palais du Désert",
+    "type": "count",
+    "image": "key_small.png",
+    "max": 5
+   },
+   {
+    "id": "bk_dp",
+    "name": "Grande clé – Palais du Désert",
+    "type": "stages",
+    "images": [
+     "key_big.png"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "RUINES DE GLACE",
+  "cells": [
+   {
+    "id": "rw_ir",
+    "name": "Récompense – Ruines de Glace",
+    "type": "stages",
+    "images": [
+     "sage_gulley.png",
+     "sage_oren.png",
+     "sage_seres.png",
+     "sage_osfala.png",
+     "sage_impa.png",
+     "sage_irene.png",
+     "sage_rosso.png",
+     "pendant_power.png",
+     "pendant_wisdom.png",
+     "pendant_courage.png"
+    ],
+    "names": [
+     "Gulley",
+     "Oren",
+     "Seres",
+     "Osfala",
+     "Impa",
+     "Irene",
+     "Rosso",
+     "Pendentif de Force",
+     "Pendentif de Sagesse",
+     "Pendentif du Courage"
+    ],
+    "offImage": "unknown.png"
+   },
+   {
+    "id": "cp_ir",
+    "name": "Boussole – Ruines de Glace",
+    "type": "stages",
+    "images": [
+     "compass.png"
+    ]
+   },
+   {
+    "id": "sk_ir",
+    "name": "Petites clés – Ruines de Glace",
+    "type": "count",
+    "image": "key_small.png",
+    "max": 3
+   },
+   {
+    "id": "bk_ir",
+    "name": "Grande clé – Ruines de Glace",
+    "type": "stages",
+    "images": [
+     "key_big.png"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "CHÂTEAU DE LORULE",
+  "cells": [
+   {
+    "id": "cp_lc",
+    "name": "Boussole – Château de Lorule",
+    "type": "stages",
+    "images": [
+     "compass.png"
+    ]
+   },
+   {
+    "id": "sk_lc",
+    "name": "Petites clés – Château de Lorule",
+    "type": "count",
+    "image": "key_small.png",
+    "max": 5
+   },
+   {
+    "id": "lc_trials",
+    "name": "Porte des épreuves ouverte",
+    "type": "stages",
+    "images": [
+     "lc_trials_door.png"
+    ]
+   }
+  ]
+ }
+];
+
+const VANES = [
+ {
+  "id": "wv_death_hyrule",
+  "name": "Death Mountain (Hyrule) Weather Vane",
+  "type": "stages",
+  "images": [
+   "wv_hyrule.png"
+  ],
+  "caption": "Mt Mort (H)"
+ },
+ {
+  "id": "wv_hera",
+  "name": "Tower of Hera Weather Vane",
+  "type": "stages",
+  "images": [
+   "wv_hyrule.png"
+  ],
+  "caption": "Tower of Hera"
+ },
+ {
+  "id": "wv_kakariko",
+  "name": "Kakariko Weather Vane",
+  "type": "stages",
+  "images": [
+   "wv_hyrule.png"
+  ],
+  "caption": "Kakariko"
+ },
+ {
+  "id": "wv_sanctuary",
+  "name": "Sanctuary Weather Vane",
+  "type": "stages",
+  "images": [
+   "wv_hyrule.png"
+  ],
+  "caption": "Sanctuary"
+ },
+ {
+  "id": "wv_witch",
+  "name": "Witch's House Weather Vane",
+  "type": "stages",
+  "images": [
+   "wv_hyrule.png"
+  ],
+  "caption": "Witch's House"
+ },
+ {
+  "id": "wv_eastern",
+  "name": "Eastern Palace Weather Vane",
+  "type": "stages",
+  "images": [
+   "wv_hyrule.png"
+  ],
+  "caption": "Eastern Palace"
+ },
+ {
+  "id": "wv_your_house",
+  "name": "Your House Weather Vane",
+  "type": "stages",
+  "images": [
+   "wv_hyrule.png"
+  ],
+  "caption": "Your House"
+ },
+ {
+  "id": "wv_desert",
+  "name": "Desert Palace Weather Vane",
+  "type": "stages",
+  "images": [
+   "wv_hyrule.png"
+  ],
+  "caption": "Desert Palace"
+ },
+ {
+  "id": "wv_gales",
+  "name": "House of Gales Weather Vane",
+  "type": "stages",
+  "images": [
+   "wv_hyrule.png"
+  ],
+  "caption": "House of Gales"
+ },
+ {
+  "id": "wv_skull",
+  "name": "Skull Woods Weather Vane",
+  "type": "stages",
+  "images": [
+   "wv_lorule.png"
+  ],
+  "caption": "Skull Woods"
+ },
+ {
+  "id": "wv_treacherous_tower",
+  "name": "Treacherous Tower Weather Vane",
+  "type": "stages",
+  "images": [
+   "wv_lorule.png"
+  ],
+  "caption": "T. périlleuse"
+ },
+ {
+  "id": "wv_death_lorule",
+  "name": "Death Mountain (Lorule) Weather Vane",
+  "type": "stages",
+  "images": [
+   "wv_lorule.png"
+  ],
+  "caption": "Mt Mort (L)"
+ },
+ {
+  "id": "wv_ice",
+  "name": "Ice Ruins Weather Vane",
+  "type": "stages",
+  "images": [
+   "wv_lorule.png"
+  ],
+  "caption": "Ice Ruins"
+ },
+ {
+  "id": "wv_lorule_castle",
+  "name": "Lorule Castle Weather Vane",
+  "type": "stages",
+  "images": [
+   "wv_lorule.png"
+  ],
+  "caption": "Lorule Castle"
+ },
+ {
+  "id": "wv_graveyard",
+  "name": "Graveyard Weather Vane",
+  "type": "stages",
+  "images": [
+   "wv_lorule.png"
+  ],
+  "caption": "Graveyard"
+ },
+ {
+  "id": "wv_dark",
+  "name": "Dark Palace Weather Vane",
+  "type": "stages",
+  "images": [
+   "wv_lorule.png"
+  ],
+  "caption": "Dark Palace"
+ },
+ {
+  "id": "wv_thieves",
+  "name": "Thieves' Town Weather Vane",
+  "type": "stages",
+  "images": [
+   "wv_lorule.png"
+  ],
+  "caption": "Thieves' Town"
+ },
+ {
+  "id": "wv_blacksmith",
+  "name": "Blacksmith Weather Vane",
+  "type": "stages",
+  "images": [
+   "wv_lorule.png"
+  ],
+  "caption": "Blacksmith"
+ },
+ {
+  "id": "wv_vacant_house",
+  "name": "Vacant House Weather Vane",
+  "type": "stages",
+  "images": [
+   "wv_lorule.png"
+  ],
+  "caption": "Vacant House"
+ },
+ {
+  "id": "wv_mire",
+  "name": "Misery Mire Weather Vane",
+  "type": "stages",
+  "images": [
+   "wv_lorule.png"
+  ],
+  "caption": "Misery Mire"
+ },
+ {
+  "id": "wv_swamp",
+  "name": "Swamp Palace Weather Vane",
+  "type": "stages",
+  "images": [
+   "wv_lorule.png"
+  ],
+  "caption": "Swamp Palace"
+ },
+ {
+  "id": "wv_turtle",
+  "name": "Turtle Rock Weather Vane",
+  "type": "stages",
+  "images": [
+   "wv_lorule.png"
+  ],
+  "caption": "Turtle Rock"
+ }
+];
+
+const REWARDS = [
+ {
+  "id": "mm_bow",
+  "name": "Amélioration Maïamaï : Arc",
+  "type": "stages",
+  "images": [
+   "framed_bow.png"
+  ],
+  "caption": "Arc"
+ },
+ {
+  "id": "mm_boomerang",
+  "name": "Amélioration Maïamaï : Boomerang",
+  "type": "stages",
+  "images": [
+   "framed_boomerang.png"
+  ],
+  "caption": "Boomerang"
+ },
+ {
+  "id": "mm_hookshot",
+  "name": "Amélioration Maïamaï : Grappin",
+  "type": "stages",
+  "images": [
+   "framed_hookshot.png"
+  ],
+  "caption": "Grappin"
+ },
+ {
+  "id": "mm_hammer",
+  "name": "Amélioration Maïamaï : Marteau",
+  "type": "stages",
+  "images": [
+   "framed_hammer.png"
+  ],
+  "caption": "Marteau"
+ },
+ {
+  "id": "mm_bombs",
+  "name": "Amélioration Maïamaï : Bombes",
+  "type": "stages",
+  "images": [
+   "framed_bombs.png"
+  ],
+  "caption": "Bombes"
+ },
+ {
+  "id": "mm_frod",
+  "name": "Amélioration Maïamaï : Feu",
+  "type": "stages",
+  "images": [
+   "framed_frod.png"
+  ],
+  "caption": "Feu"
+ },
+ {
+  "id": "mm_irod",
+  "name": "Amélioration Maïamaï : Glace",
+  "type": "stages",
+  "images": [
+   "framed_irod.png"
+  ],
+  "caption": "Glace"
+ },
+ {
+  "id": "mm_trod",
+  "name": "Amélioration Maïamaï : Tornade",
+  "type": "stages",
+  "images": [
+   "framed_trod.png"
+  ],
+  "caption": "Tornade"
+ },
+ {
+  "id": "mm_srod",
+  "name": "Amélioration Maïamaï : Sable",
+  "type": "stages",
+  "images": [
+   "framed_srod.png"
+  ],
+  "caption": "Sable"
+ },
+ {
+  "id": "mm_100",
+  "name": "Récompense des 100 Maïamaïs",
+  "type": "stages",
+  "images": [
+   "great_spin.png"
+  ],
+  "caption": "100"
+ }
+];
+
+// ---------- État ----------
+const KEY = "willxtracker.lbwr.v1";
+let state = {};
+try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { state = {}; }
+const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+const get = id => state[id] || 0;
+
+function step(id, max, dir) {
+  const v = get(id);
+  state[id] = dir > 0 ? (v >= max ? 0 : v + 1) : (v <= 0 ? max : v - 1);
+  save();
+}
+
+const CELLS = {};   // id -> { def, max, update }
+
+// ---------- Rendu ----------
+function makeCell(def, render) {
+  const el = document.createElement("div");
+  el.className = "cell";
+  el.title = def.name;
+  const img = document.createElement("img");
+  img.draggable = false;
+  const badge = document.createElement("span");
+  badge.className = "badge";
+  el.append(img, badge);
+  if (def.gomode) {
+    el.classList.add("gomode");
+    const t = document.createElement("span");
+    t.className = "gotext";
+    t.innerHTML = "GO<br>MODE";
+    el.appendChild(t);
+  }
+  const max = def.type === "stages" ? def.images.length : def.max;
+  const update = () => render(def, el, img, badge);
+  if (def.wide) el.classList.add("wide");
+  // Maj + clic = ±10 (compteur large), sans boucler
+  const jump = d => { state[def.id] = Math.max(0, Math.min(max, get(def.id) + d)); save(); update(); };
+  el.addEventListener("click", e => { if (def.max >= 15 && e.shiftKey) jump(+10); else { step(def.id, max, +1); update(); } });
+  if (def.caption) {
+    el.classList.add("cap");
+    const cap = document.createElement("span");
+    cap.className = "rwlabel";
+    cap.textContent = def.caption;
+    el.appendChild(cap);
+  }
+  if (def.labeled) {
+    el.classList.add("rw");
+    const lab = document.createElement("span");
+    lab.className = "rwlabel";
+    el.appendChild(lab);
+    const k = "tmp_" + def.id; // enregistré par nom, pas par position
+    const idx = () => Math.max(0, TEMPLES.indexOf(state[k] || ""));
+    const showLabel = () => { lab.textContent = state[k] || "????"; };
+    const move = d => { const n = TEMPLES.length; state[k] = TEMPLES[(idx() + d + n) % n]; save(); showLabel(); };
+    showLabel();
+    el.addEventListener("contextmenu", e => { e.preventDefault(); move(+1); });
+    el.addEventListener("wheel", e => { e.preventDefault(); move(e.deltaY < 0 ? +1 : -1); }, { passive: false });
+  } else if (def.checkable) {
+    // Clic droit = crochet « j'ai été chercher ce chant » (indépendant du clic gauche)
+    const k = "chk_" + def.id;
+    const mark = document.createElement("span");
+    mark.className = "chk";
+    mark.textContent = "✔";
+    el.appendChild(mark);
+    const showChk = () => { mark.style.display = state[k] ? "flex" : "none"; };
+    showChk();
+    el.addEventListener("contextmenu", e => { e.preventDefault(); state[k] = state[k] ? 0 : 1; save(); showChk(); });
+  } else {
+  el.addEventListener("contextmenu", e => { e.preventDefault(); if (def.max >= 15 && e.shiftKey) jump(-10); else { step(def.id, max, -1); update(); } });
+  el.addEventListener("wheel", e => { if (def.type === "stages") return; e.preventDefault(); step(def.id, max, e.deltaY < 0 ? +1 : -1); update(); }, { passive: false });
+  }
+  CELLS[def.id] = { def, max, update };
+  update();
+  return el;
+}
+
+function renderDef(def, el, img, badge) {
+  let v = get(def.id);
+  if (def.type === "stages") {
+    v = Math.min(v, def.images.length); // ancienne sauvegarde trop haute
+    if (get(def.id) !== v) { state[def.id] = v; save(); }
+    const idx = Math.max(0, v - 1);
+    const z = (def.zooms && def.zooms[def.images[idx]]) || def.zoom;
+    const sh = def.shift; // [x%, y%] pour recentrer l'image dans la case
+    img.style.transform = (sh ? `translate(${sh[0]}%, ${sh[1]}%) ` : "") + (z ? `scale(${z})` : "");
+    const fb = def.fallback || (def.fallbacks && def.fallbacks[def.images[idx]]);
+    img.onerror = fb ? () => { img.onerror = null; img.src = fb; } : null;
+    img.src = IMG(v === 0 && def.offImage ? def.offImage : def.images[idx]);
+    if (def.names) el.title = def.names[idx];
+    if (def.captions) { const c = el.querySelector(".rwlabel"); if (c) c.textContent = def.captions[idx]; }
+    el.classList.toggle("off", v === 0);
+    el.classList.toggle("gold", !!def.goldAt && v >= def.goldAt);
+    badge.textContent = def.nums && v > 0 ? def.nums[v - 1] : "";
+    badge.classList.toggle("max", !!def.nums && v === def.nums.length);
+  } else {
+    img.src = IMG(def.image);
+    el.classList.toggle("off", v === 0);
+    badge.textContent = v > 0 || def.wide ? v : "";
+    badge.classList.toggle("max", v === def.max);
+  }
+}
+
+function fill(gridId, list) {
+  const g = document.getElementById(gridId);
+  list.forEach(def => g.appendChild(makeCell(def, renderDef)));
+}
+fill("g-items", ITEMS);
+fill("g-vanes", VANES);
+fill("g-rewards", REWARDS);
+
+// Clés, par donjon
+const keysEl = document.getElementById("g-keys");
+DUNGEONS.forEach(d => {
+  const wrap = document.createElement("div");
+  wrap.className = "dungeon";
+  const pair = document.createElement("div");
+  pair.className = "pair";
+  d.cells.forEach(def => pair.appendChild(makeCell(def, renderDef)));
+  const name = document.createElement("div");
+  name.className = "name";
+  name.textContent = d.name;
+  wrap.append(name, pair);
+  keysEl.appendChild(wrap);
+});
+
+// Onglet des clés optionnel (préférence gardée séparément du Reset)
+function optionalSection(sectionId, btnId, prefKey, defaultShown) {
+  const sec = document.getElementById(sectionId), btn = document.getElementById(btnId);
+  const apply = show => {
+    sec.style.display = show ? "" : "none";
+    btn.classList.toggle("active", show);
+    localStorage.setItem(prefKey, show ? "1" : "0");
+    try { updateLayout(); } catch {}   // pas encore initialisé au démarrage : applyOrder() s'en charge
+  };
+  const saved = localStorage.getItem(prefKey);
+  apply(saved === null ? defaultShown : saved === "1");
+  btn.addEventListener("click", () => apply(sec.style.display === "none"));
+}
+// ---------- Thèmes : Base, Remake, 3 personnalisés (sauvegardés) ----------
+const hex2rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const rgb2hex = c => "#" + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+const darken = (h, f) => rgb2hex(hex2rgb(h).map(v => v * f));
+const mixHex = (a, b, t) => { const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x.map((v, i) => v + (y[i] - v) * t)); };
+const rgba = (h, a) => `rgba(${hex2rgb(h).join(",")},${a})`;
+
+const THEME_FIELDS = [
+  ["page", "Fond de page"], ["hdr", "En-tête"], ["btn", "Boutons"], ["txt", "Texte"], ["border", "Bordures"],
+  ["items", "Objets"], ["dungeons", "Donjons"], ["vanes", "Girouettes"], ["rewards", "Mère Maïamaï"], ["hints", "Notes"]
+];
+const PRESETS = {
+  base: { name: "Base", page: "#111111", hdr: "#1b1b24", btn: "#333333", txt: "#ffffff", border: "#000000",
+    items: "#2a2145", dungeons: "#14463f", vanes: "#1f3f4a", rewards: "#4a2a1f", hints: "#3a2440",
+    fancy: false, accent: "#ffd9a8", btnTxt: "#dddddd", btnLine: "#555555", btnHover: "#aa3333", hdrLine: "#333333" },
+  remake: { name: "Remake", page: "#140a05", hdr: "#4a2812", btn: "#5a3416", txt: "#f6e3b4", border: "#c9973a",
+    items: "#2f4f34", dungeons: "#45201a", vanes: "#35565a", rewards: "#7a4420", hints: "#4e2e45",
+    fancy: true, accent: "#f6d58a", btnTxt: "#f3dfb2", btnLine: "#c9973a", btnHover: "#8e2b1e", on: "#6b7a2a", onLine: "#d9c46a", hdrLine: "#c9973a" },
+};
+const CUSTOM_IDS = ["c1", "c2", "c3"];
+const THEME_PREF = "willxtracker.lbwr.theme2", CUSTOM_PREF = "willxtracker.lbwr.customs";
+const pickColors = t => { const o = { fancy: !!t.fancy }; THEME_FIELDS.forEach(([k]) => o[k] = t[k]); return o; };
+
+let customs = {};
+try { customs = JSON.parse(localStorage.getItem(CUSTOM_PREF)) || {}; } catch { customs = {}; }
+CUSTOM_IDS.forEach(id => { customs[id] = { ...pickColors(PRESETS.base), ...(customs[id] || {}) }; });
+
+let activeTheme = localStorage.getItem(THEME_PREF);
+if (!activeTheme) {   // reprise de l'ancien réglage (classique / tapisserie)
+  activeTheme = "base";
+}
+const themeData = id => PRESETS[id] || customs[id] || PRESETS.base;
+
+function paintTheme(t) {
+  const s = document.documentElement.style, fancy = !!t.fancy;
+  const set = (k, v) => s.setProperty(k, v);
+  set("--page", t.page);
+  set("--hdr-bg", fancy ? `linear-gradient(${t.hdr}, ${darken(t.hdr, .62)})` : t.hdr);
+  set("--hdr-line", t.hdrLine || t.border);
+  set("--txt", t.txt);
+  set("--accent", t.accent || t.txt);
+  set("--btn", t.btn);
+  set("--btn-txt", t.btnTxt || t.txt);
+  set("--btn-line", t.btnLine || mixHex(t.btn, "#ffffff", .3));
+  set("--btn-hover", t.btnHover || mixHex(t.btn, "#ffffff", .25));
+  set("--on", t.on || "#1f6b57"); set("--on-line", t.onLine || "#3fb391"); set("--on-hover", "#2a8a70");
+  set("--sec-line", t.border); set("--sec-line-w", fancy ? "3px" : "2px");
+  set("--sec-shadow", fancy ? "inset 0 0 22px rgba(0,0,0,.45)" : "none");
+  set("--cell-bg", fancy ? "rgba(0,0,0,.38)" : "rgba(0,0,0,.28)");
+  set("--cell-ring", fancy ? rgba(t.border, .38) : "transparent");
+  set("--cell-hover", fancy ? "rgba(255,215,130,.16)" : "rgba(255,255,255,.12)");
+  set("--medal-bg", fancy ? "rgba(0,0,0,.45)" : "rgba(0,0,0,.35)");
+  set("--medal-line", fancy ? t.border : "rgba(255,255,255,.15)");
+  set("--frame", fancy ? darken(t.border, .68) : "transparent"); set("--frame-w", fancy ? "5px" : "0px");
+  set("--app-shadow", fancy ? "0 0 0 1px rgba(0,0,0,.6), 0 0 24px rgba(0,0,0,.8)" : "none");
+  set("--weave", fancy ? "repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 2px, transparent 2px 4px), repeating-linear-gradient(90deg, rgba(0,0,0,.06) 0 2px, transparent 2px 4px)" : "linear-gradient(transparent, transparent)");
+  ["items", "dungeons", "vanes", "rewards", "hints"].forEach(k => { set(`--${k}-a`, t[k]); set(`--${k}-b`, darken(t[k], .7)); });
+}
+
+// ---------- Image du Go Mode (choisie dans le menu Thème) ----------
+const GOMODES = [["Classique", "../Go_Mode.gif"]];
+const GO_PREF = "willxtracker.lbwr.gomode", GO_CUSTOM = "willxtracker.lbwr.gomodeimg";
+const goCustom = () => localStorage.getItem(GO_CUSTOM);
+let goChoice = localStorage.getItem(GO_PREF) || GOMODES[0][1];
+function applyGomode(choice) {
+  const known = GOMODES.some(([, f]) => f === choice) || (choice === "custom" && goCustom());
+  goChoice = known ? choice : GOMODES[0][1];
+  localStorage.setItem(GO_PREF, goChoice);
+  CELLS.gomode.def.images = [goChoice === "custom" ? goCustom() : goChoice];
+  CELLS.gomode.update();
+}
+function gomodeHtml() {
+  const list = [...GOMODES, ...(goCustom() ? [["Mon image", "custom"]] : [])];
+  return `<h4 class="sep">Go Mode</h4><div class="tabs gomodes">${list.map(([n, f]) =>
+      `<button data-go="${f}" class="${f === goChoice ? "sel" : ""}"><img src="${f === "custom" ? goCustom() : IMG(f)}" alt="">${n}</button>`).join("")}</div>
+    <div class="row">Importer mon image : <input type="file" accept="image/*" data-gofile></div>`;
+}
+// Image importée : réduite à 128 px (les GIF sont gardés tels quels pour rester animés)
+function importGomode(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    const store = url => {
+      try { localStorage.setItem(GO_CUSTOM, url); } catch { alert("Image trop lourde : choisis-en une plus petite."); return; }
+      applyGomode("custom"); renderPanel();
+    };
+    if (file.type === "image/gif") return store(reader.result);
+    const im = new Image();
+    im.onload = () => {
+      const s = Math.min(1, 128 / Math.max(im.width, im.height)), c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s));
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      store(c.toDataURL("image/png"));
+    };
+    im.onerror = () => alert("Ce fichier n'est pas une image lisible.");
+    im.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+applyGomode(goChoice);
+
+const panel = document.getElementById("themepanel");
+function renderPanel() {
+  const isCustom = CUSTOM_IDS.includes(activeTheme);
+  const t = themeData(activeTheme);
+  panel.className = "open" + (isCustom ? " iscustom" : "");
+  const tabs = [["base", "Base"], ["remake", "Remake"], ...CUSTOM_IDS.map((id, i) => [id, "Custom " + (i + 1)])];
+  panel.innerHTML = `
+    <h4>Thème</h4>
+    <div class="tabs">${tabs.map(([id, n]) => `<button data-t="${id}" class="${id === activeTheme ? "sel" : ""}">${n}</button>`).join("")}</div>
+    <div class="note preset-only">Thème prédéfini : choisis un « Custom » pour changer les couleurs toi-même.</div>
+    <div class="custom-only">
+      <div class="cols">${THEME_FIELDS.map(([k, n]) => `<label class="col">${n}<input type="color" data-k="${k}" value="${t[k]}"></label>`).join("")}
+        <label class="col">Cadre &amp; texture<input type="checkbox" data-fancy ${t.fancy ? "checked" : ""}></label></div>
+      <div class="row"><span style="opacity:.7">Partir de :</span>
+        <button class="act" data-copy="base">Base</button><button class="act" data-copy="remake">Remake</button>
+        <button class="act" data-copy="${activeTheme}" style="display:none"></button></div>
+      <div class="note">Les changements s'appliquent tout de suite et sont enregistrés automatiquement.</div>
+    </div>
+    ${gomodeHtml()}
+    <div class="row"><button class="act" data-close>Fermer</button></div>`;
+}
+function selectTheme(id) {
+  activeTheme = id; localStorage.setItem(THEME_PREF, id);
+  paintTheme(themeData(id));
+  if (panel.classList.contains("open")) renderPanel();
+}
+panel.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.go) { applyGomode(b.dataset.go); renderPanel(); }
+  else if (b.dataset.t) selectTheme(b.dataset.t);
+  else if (b.dataset.close !== undefined) panel.className = "";
+  else if (b.dataset.copy && CUSTOM_IDS.includes(activeTheme)) {
+    customs[activeTheme] = pickColors(PRESETS[b.dataset.copy]);
+    localStorage.setItem(CUSTOM_PREF, JSON.stringify(customs));
+    paintTheme(customs[activeTheme]); renderPanel();
+  }
+});
+panel.addEventListener("change", e => {
+  if (e.target.hasAttribute("data-gofile") && e.target.files[0]) importGomode(e.target.files[0]);
+});
+panel.addEventListener("input", e => {
+  if (!CUSTOM_IDS.includes(activeTheme)) return;
+  const c = customs[activeTheme];
+  if (e.target.dataset.k) c[e.target.dataset.k] = e.target.value;
+  else if (e.target.hasAttribute("data-fancy")) c.fancy = e.target.checked;
+  else return;
+  localStorage.setItem(CUSTOM_PREF, JSON.stringify(customs));
+  paintTheme(c);
+});
+paintTheme(themeData(activeTheme));
+document.getElementById("theme").addEventListener("click", () => {
+  if (panel.classList.contains("open")) panel.className = ""; else renderPanel();
+});
+
+optionalSection("map", "togglemap", "willxtracker.lbwr.showmap", true);
+optionalSection("dungeons", "toggledungeons", "willxtracker.lbwr.show_dungeons", true);
+optionalSection("vanes", "togglevanes", "willxtracker.lbwr.show_vanes", true);
+optionalSection("rewards", "togglerewards", "willxtracker.lbwr.show_rewards", true);
+optionalSection("hints", "togglehint", "willxtracker.lbwr.show_hints", true);
+
+// Hint : 4 zones de notes libres, enregistrées automatiquement
+const HINTS = ["Indices", "Donjons", "Fissures", "Autre"];
+const hintEl = document.getElementById("g-hint");
+HINTS.forEach((name, i) => {
+  const box = document.createElement("div");
+  box.className = "hint";
+  box.innerHTML = `<div class="sname"></div><textarea spellcheck="false"></textarea>`;
+  box.firstChild.textContent = name;
+  const ta = box.querySelector("textarea"), k = "hint_" + i;
+  ta.placeholder = "Notes…";
+  ta.value = state[k] || "";
+  ta.addEventListener("input", () => { if (ta.value) state[k] = ta.value; else delete state[k]; save(); });
+  hintEl.appendChild(box);
+});
+
+// ---------- Onglets déplaçables + verrou ----------
+const SECTION_IDS = ["items", "dungeons", "vanes", "rewards", "hints"];
+const SECTION_NAMES = {"items": "OBJETS", "dungeons": "DONJONS", "vanes": "GIROUETTES", "rewards": "MÈRE MAÏAMAÏ", "hints": "NOTES"};
+const OPTIONAL_BTN = {"dungeons": "toggledungeons", "vanes": "togglevanes", "rewards": "togglerewards", "hints": "togglehint"};
+const ORDER_PREF ="willxtracker.lbwr.order", LOCK_PREF = "willxtracker.lbwr.locked";
+const appEl = document.getElementById("app");
+let order = [];
+try { order = JSON.parse(localStorage.getItem(ORDER_PREF)) || []; } catch { order = []; }
+order = order.filter(id => SECTION_IDS.includes(id));
+SECTION_IDS.forEach(id => { if (!order.includes(id)) order.push(id); });
+
+const SIDES_PREF = "willxtracker.lbwr.sides";
+let sides = [];
+try { sides = JSON.parse(localStorage.getItem(SIDES_PREF)) || []; } catch { sides = []; }
+sides = sides.filter(id => SECTION_IDS.includes(id));
+function updateLayout() {
+  let anySide = false;
+  SECTION_IDS.forEach(id => {
+    const el = document.getElementById(id), s = sides.includes(id);
+    el.classList.toggle("side", s);
+    if (s && el.style.display !== "none") anySide = true;
+  });
+  appEl.classList.toggle("wide2", anySide);
+  fitToWindow();
+}
+// Redimensionnement libre : tout le tracker s'adapte à la largeur de la fenêtre (zoom automatique)
+function fitToWindow() {
+  const prevMax = appEl.style.maxWidth;
+  appEl.style.zoom = 1; appEl.style.maxWidth = "none";
+  window.prepareMap?.();   // carte en haut / en bas : les onglets passent en colonnes
+  placeSections();
+  const natural = appEl.offsetWidth;
+  appEl.style.maxWidth = prevMax;
+  const free = window.placeMap ? window.placeMap() : document.documentElement.clientWidth;
+  const z = Math.max(0.2, Math.min(4, free / natural));
+  appEl.style.zoom = z;
+  appEl.querySelectorAll(":scope > header, :scope > #themepanel").forEach(el => { el.style.zoom = 1 / z; });   // boutons à taille fixe
+  placeSections();
+  window.afterZoom?.();   // la carte prend la hauteur qui reste
+}
+window.addEventListener("resize", fitToWindow);
+function applyOrder() {
+  order.forEach(id => appEl.appendChild(document.getElementById(id)));
+  localStorage.setItem(ORDER_PREF, JSON.stringify(order));
+  updateLayout();
+}
+function toggleSide(id) {
+  sides = sides.includes(id) ? sides.filter(x => x !== id) : [...sides, id];
+  localStorage.setItem(SIDES_PREF, JSON.stringify(sides));
+  updateLayout();
+}
+function moveSection(id, targetId, after) {
+  if (id === targetId) return;
+  order = order.filter(x => x !== id);
+  const i = order.indexOf(targetId);
+  order.splice(after ? i + 1 : i, 0, id);
+  applyOrder();
+}
+function stepSection(id, dir) {
+  // saute les onglets masqués (clés / ER Dungeon cachés)
+  let i = order.indexOf(id) + dir;
+  while (i >= 0 && i < order.length && document.getElementById(order[i]).style.display === "none") i += dir;
+  if (i < 0 || i >= order.length) return;
+  moveSection(id, order[i], dir > 0);
+}
+
+SECTION_IDS.forEach(id => {
+  const sec = document.getElementById(id);
+  const bar = document.createElement("div");
+  bar.className = "sechandle";
+  bar.innerHTML = `<span class="grip" title="Maintenir le clic et glisser pour déplacer cet onglet">⠿ ${SECTION_NAMES[id]}</span><button class="side-only left" title="Déplacer à gauche">◀</button><button class="side-only right" title="Déplacer à droite">▶</button><button class="up" title="Monter">▲</button><button class="down" title="Descendre">▼</button><button class="sidebtn" title="Côte à côte / pleine largeur">◫</button>${OPTIONAL_BTN[id] ? `<button class="hide" title="Retirer cet onglet (le bouton en haut le remet)">✕</button>` : ""}`;
+  sec.insertBefore(bar, sec.firstChild);
+  bar.querySelector(".left").addEventListener("click", () => stepSection(id, -1));
+  bar.querySelector(".right").addEventListener("click", () => stepSection(id, +1));
+  bar.querySelector(".sidebtn").addEventListener("click", () => toggleSide(id));
+  const hideBtn = bar.querySelector(".hide");
+  if (hideBtn) hideBtn.addEventListener("click", () => document.getElementById(OPTIONAL_BTN[id]).click());
+  bar.querySelector(".up").addEventListener("click", () => stepSection(id, -1));
+  bar.querySelector(".down").addEventListener("click", () => stepSection(id, +1));
+});
+applyOrder();
+
+// Déplacement à la souris (cadenas ouvert) : maintenir le clic sur un onglet, le glisser sur un autre, relâcher.
+let drag = null;
+const sectionAt = (x, y) => document.elementFromPoint(x, y)?.closest("#app > section");
+const clearMarks = () => document.querySelectorAll("section").forEach(s => s.classList.remove("dragover", "dragging"));
+function markTarget() {
+  const target = sectionAt(drag.x, drag.y);
+  clearMarks();
+  document.getElementById(drag.id).classList.add("dragging");
+  if (target && target.id !== drag.id) target.classList.add("dragover");
+}
+function autoScroll() {   // près du haut ou du bas de la fenêtre, la page défile
+  if (!drag || !drag.moved) return;
+  const dy = drag.y < 60 ? -14 : drag.y > window.innerHeight - 60 ? 14 : 0;
+  if (dy) { window.scrollBy(0, dy); markTarget(); }
+  requestAnimationFrame(autoScroll);
+}
+function endDrag() {
+  drag = null; clearMarks(); document.body.classList.remove("dragmode");
+}
+appEl.addEventListener("pointerdown", e => {
+  const sec = e.target.closest("#app > section");
+  if (e.button !== 0 || !sec || !document.body.classList.contains("unlocked") || e.target.closest("button, input, textarea")) return;
+  drag = { id: sec.id, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, moved: false };
+});
+window.addEventListener("pointermove", e => {
+  if (!drag) return;
+  drag.x = e.clientX; drag.y = e.clientY;
+  if (!drag.moved) {
+    if (Math.hypot(drag.x - drag.x0, drag.y - drag.y0) < 6) return;   // simple clic : on ne déplace pas
+    drag.moved = true; document.body.classList.add("dragmode"); requestAnimationFrame(autoScroll);
+  }
+  markTarget();
+});
+window.addEventListener("pointerup", e => {
+  if (!drag) return;
+  const { id, moved } = drag, target = moved && sectionAt(e.clientX, e.clientY);
+  endDrag();
+  if (!moved) return;
+  // le relâchement ne doit pas cocher l'objet qui se trouve sous la souris
+  const swallow = ev => { ev.stopPropagation(); ev.preventDefault(); };
+  window.addEventListener("click", swallow, true);
+  setTimeout(() => window.removeEventListener("click", swallow, true), 0);
+  // l'onglet prend la place de celui sur lequel on le lâche
+  if (target && target.id !== id) moveSection(id, target.id, order.indexOf(id) < order.indexOf(target.id));
+});
+window.addEventListener("pointercancel", endDrag);
+// Chaque onglet « côte à côte » va dans la colonne la moins remplie ; un onglet pleine largeur ferme les 2 colonnes.
+function placeSections() {
+  const header = appEl.querySelector(":scope > header");
+  const secs = [...appEl.querySelectorAll(":scope > section")];
+  [header, ...secs].forEach(el => { el.style.gridRow = ""; el.style.gridColumn = ""; el.style.alignSelf = ""; });
+  if (!appEl.classList.contains("wide2")) return;
+  const shown = secs.filter(s => s.style.display !== "none");
+  [header, ...shown].forEach(el => el.style.alignSelf = "start");   // pour mesurer la hauteur naturelle
+  const heights = new Map([header, ...shown].map(el => [el, Math.ceil(el.offsetHeight * (+el.style.zoom || 1))]));
+  const place = (el, col, start, span) => { el.style.gridColumn = col; el.style.gridRow = `${start + 1} / span ${span}`; el.style.alignSelf = ""; };
+  place(header, "1 / -1", 0, heights.get(header));
+  let h = [heights.get(header), heights.get(header)], last = [null, null];
+  const close = () => {   // la colonne la plus courte est étirée jusqu'en bas
+    const end = Math.max(...h);
+    last.forEach((item, c) => { if (item && h[c] < end) item.el.style.gridRow = `${item.start + 1} / ${end + 1}`; });
+    h = [end, end]; last = [null, null];
+  };
+  shown.forEach(el => {
+    const size = heights.get(el);
+    if (el.classList.contains("side")) {
+      const c = h[0] <= h[1] + 60 ? 0 : 1;   // à peu près égales : on remplit d'abord à gauche
+      place(el, String(c + 1), h[c], size);
+      last[c] = { el, start: h[c] }; h[c] += size;
+    } else {
+      close();
+      place(el, "1 / -1", h[0], size);
+      h = [h[0] + size, h[0] + size];
+    }
+  });
+  close();
+}
+// Un contenu qui change de hauteur (cadenas, notes agrandies…) relance le placement
+let placing = 0;
+const sizeWatch = new ResizeObserver(() => { cancelAnimationFrame(placing); placing = requestAnimationFrame(fitToWindow); });
+SECTION_IDS.forEach(id => [...document.getElementById(id).children].forEach(child => sizeWatch.observe(child)));
+
+const lockBtn = document.getElementById("lock"), resetOrderBtn = document.getElementById("resetorder");
+function applyLock(locked) {
+  document.body.classList.toggle("unlocked", !locked);
+  lockBtn.textContent = locked ? "🔒" : "🔓 Déplacer";
+  lockBtn.classList.toggle("active", !locked);
+  resetOrderBtn.style.display = locked ? "none" : "";
+  localStorage.setItem(LOCK_PREF, locked ? "1" : "0");
+}
+applyLock(localStorage.getItem(LOCK_PREF) !== "0");   // verrouillé par défaut
+lockBtn.addEventListener("click", () => applyLock(document.body.classList.contains("unlocked")));  // déverrouillé -> verrouille, et inversement
+resetOrderBtn.addEventListener("click", () => { order = [...SECTION_IDS]; sides = []; localStorage.setItem(SIDES_PREF, "[]"); applyOrder(); });
+
+// Reset
+document.getElementById("reset").addEventListener("click", () => {
+  if (!confirm("Tout réinitialiser ?")) return;
+  state = {}; save(); location.reload();
+});
+</script>
+<script src="lbwr_logicgen.js"></script>
+<script src="lbwr_rules.js"></script>
+<script src="lbwr_logic.js"></script>
+<script src="lbwr_mapdata.js"></script>
+<script src="lbwr_map.js"></script>
+<script src="lbwr_apmap.js"></script>
+<script src="lbwr_ap.js"></script>
+<script src="size_ctrl.js"></script>
+<script>SizeCtrl.init("lbwr");</script>
+<script src="free_layout.js"></script>
+<script>FreeMode.init({ id: "lbwr", container: "#app", drag: "section", fitWidth: true });</script>
+<script src="sec_size.js"></script>
+</body>
+</html>

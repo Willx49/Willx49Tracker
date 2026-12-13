@@ -1,0 +1,123 @@
+// Map-tracker OOSR : cartes et lieux du paquet PopTracker « Oracle of Seasons Tracker », avec sa logique (oosr_logic.js via oosr_engine.js).
+// Utilise les globales de oosr.html : D, S, E, IMG, $, save, changed, refreshAll.
+(() => {
+  const MAPS = Object.fromEntries(D.maps.map(m => [m.id, m]));
+  let cur = MAPS[S.tab] ? S.tab : D.tabs[0].maps[0].id;
+  const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+  const tabOf = id => Math.max(0, D.tabs.findIndex(t => t.maps.some(f => f.id === id)));
+  const box = $("mapbox"), pop = $("pop");
+  let open = null;
+
+  // ----- Onglets et étages -----
+  function drawTabs() {
+    const ti = tabOf(cur), tab = D.tabs[ti];
+    $("tabs").innerHTML = D.tabs.map((t, i) => `<button data-tab="${i}" class="${i === ti ? "act" : ""}">${t.icon ? `<img src="${IMG(t.icon)}" alt="">` : ""}${esc(t.title)}</button>`).join("");
+    $("floors").classList.toggle("hide", tab.maps.length < 2);
+    $("floors").innerHTML = tab.maps.length < 2 ? "" : tab.maps.map(f => `<button data-map="${f.id}" class="${f.id === cur ? "act" : ""}">${esc(f.title)}</button>`).join("");
+  }
+  function go(id) { cur = id; S.tab = id; save(); closePop(); $("mapimg").src = IMG(MAPS[id].img); drawTabs(); paint(); }
+  $("tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) go(D.tabs[+b.dataset.tab].maps[0].id); });
+  $("floors").addEventListener("click", e => { const b = e.target.closest("[data-map]"); if (b) go(b.dataset.map); });
+
+  // ----- Points -----
+  const els = [];
+  D.points.forEach(p => p.spots.forEach(sp => {
+    if (!MAPS[sp.map]) return;
+    const el = document.createElement("button");
+    el.className = "pt"; el.hidden = true;
+    const m = MAPS[sp.map];
+    el.style.left = `${sp.x / m.w * 100}%`; el.style.top = `${sp.y / m.h * 100}%`;
+    el.addEventListener("click", e => {
+      e.stopPropagation();
+      const list = shownSections(p);
+      if (list.length > 1) { open = { p, x: e.clientX, y: e.clientY }; drawPop(); } else { closePop(); toggleAll(p); }
+    });
+    el.addEventListener("contextmenu", e => { e.preventDefault(); closePop(); toggleAll(p); });
+    box.appendChild(el);
+    els.push({ p, sp, el, m });
+  }));
+  const shownSections = p => p.sections.filter(s => E.visible(s));
+  const COLOR = ["no", "look", "seq", "yes"];
+  function pointColor(list) {
+    const rest = list.filter(E.left).map(E.levelOf);
+    if (!rest.length) return "done";
+    const yes = rest.filter(v => v === 3).length;
+    return yes === rest.length ? "yes" : yes ? "maybe" : COLOR[Math.max(...rest)];
+  }
+  function toggleAll(p) {
+    const list = shownSections(p), all = list.every(s => !E.left(s));
+    list.forEach(s => E.setTaken(s, all ? 0 : 1));
+    changed();
+  }
+  const shapeClass = sp => (sp.shape === "concave_kite" ? "kite-" + (sp.dir || "east") : sp.shape || "");
+
+  function drawPop() {
+    if (!open) return;
+    const { p } = open, list = shownSections(p), scroll = pop.scrollTop;
+    pop.classList.remove("hide");
+    pop.innerHTML = `<h5>${esc(p.name)}<span data-close style="cursor:pointer">✕</span></h5>` + list.map((s, i) => {
+      const left = E.left(s), c = left ? COLOR[E.levelOf(s)] : "done";
+      const dot = { yes: "#17d417", seq: "#f5d018", look: "#3b8cff", no: "#e02a2a", done: "#1b2a22" }[c];
+      return `<div class="it ${left ? "" : "done"}" data-i="${i}"><span class="d" style="background:${dot}"></span>${s.img ? `<img src="${IMG(left ? s.img : s.done || s.img)}" alt="">` : ""}<span>${esc(s.name || p.name)}</span></div>`;
+    }).join("") + `<button class="all">Tout fait / tout remettre</button>`;
+    pop.onclick = e => {
+      e.stopPropagation();
+      if (e.target.closest("[data-close]")) return closePop();
+      if (e.target.closest(".all")) return toggleAll(p);
+      const row = e.target.closest(".it"); if (!row) return;
+      const s = list[+row.dataset.i];
+      E.setTaken(s, E.left(s) ? 1 : 0); changed();
+    };
+    pop.oncontextmenu = e => { e.preventDefault(); };
+    const w = pop.offsetWidth, h = pop.offsetHeight;
+    pop.style.left = `${Math.max(4, Math.min(innerWidth - w - 4, open.x + 6))}px`;
+    pop.style.top = `${Math.max(4, Math.min(innerHeight - h - 4, open.y + 6))}px`;
+    pop.scrollTop = scroll;
+  }
+  function closePop() { open = null; pop.classList.add("hide"); }
+  document.addEventListener("click", e => { if (!pop.contains(e.target)) closePop(); });
+
+  // ----- Dessin -----
+  function paint() {
+    const f = S.dot / 52;
+    let can = 0, rest = 0;
+    const counted = new Set();
+    els.forEach(({ p, sp, el, m }) => {
+      const shown = E.spotShown(sp), list = shown ? shownSections(p) : [];
+      list.forEach(s => {
+        if (counted.has(s.key)) return;
+        counted.add(s.key);
+        if (E.left(s)) { rest++; if (E.levelOf(s) === 3) can++; }
+      });
+      const allDone = list.length > 0 && list.every(s => !E.left(s));
+      el.hidden = !list.length || m.id !== cur || (S.hidedone && allDone);
+      if (el.hidden) return;
+      const size = (sp.size || m.size) * f;
+      el.style.width = el.style.height = `${size / m.w * 100}cqw`;
+      el.style.borderWidth = `${m.border * f / m.w * 100}cqw`;
+      el.style.fontSize = `${size / m.w * 100 * .75}cqw`;   // le ✓ tient dans le carré
+      const col = pointColor(list);
+      el.className = `pt ${shapeClass(sp)} ${col}`;
+      el.textContent = col === "done" && !sp.shape ? "✓" : "";
+      const names = list.map(s => (s.name || p.name)).join(", ");
+      el.title = list.length > 1 ? `${p.name} : ${list.filter(E.left).length}/${list.length} à faire` : `${p.name}${list[0].name && list[0].name !== p.name ? " — " + list[0].name : ""}`;
+    });
+    $("mapcount").textContent = `${can} faisables / ${rest} restants`;
+    $("mapbox").style.width = (S.zoom * 100) + "%";
+    $("mzv").textContent = Math.round(S.zoom * 100) + "%";
+    drawPop();
+  }
+  window.paintMap = paint;
+
+  // ----- Contrôles de la carte -----
+  $("mz").onclick = () => { S.zoom = Math.max(.4, S.zoom - .15); save(); paint(); };
+  $("mp").onclick = () => { S.zoom = Math.min(3, S.zoom + .15); save(); paint(); };
+  $("np").onclick = () => { S.dot = Math.max(10, S.dot - 4); save(); paint(); };
+  $("nm").onclick = () => { S.dot = Math.min(120, S.dot + 4); save(); paint(); };
+  $("showdone").checked = !!S.hidedone;
+  $("showdone").onchange = () => { S.hidedone = $("showdone").checked; save(); paint(); };
+
+  $("mapimg").src = IMG(MAPS[cur].img);
+  drawTabs();
+  paint();
+})();

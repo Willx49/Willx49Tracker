@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>WillxTracker</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-drag: none; }
+  body { margin: 0; min-height: 100vh; background: #1c1c1d; color: #e8e4da; font-family: Georgia, "Times New Roman", serif; display: flex; flex-direction: column; }
+  /* Logo en fond : entier (jamais coupé), en bas si la fenêtre est étroite, à droite si elle est large */
+  .bg { position: fixed; z-index: -1; left: 50%; bottom: 3vh; transform: translateX(-50%); width: min(92vw, 62vh); aspect-ratio: 1; background: url(launcher_bg.png) center / contain no-repeat; border-radius: 50%; opacity: .55; }
+  @media (min-aspect-ratio: 1/1) { .bg { left: auto; right: 5vw; bottom: auto; top: 55%; transform: translateY(-50%); width: min(48vw, 76vh); } }
+  header { text-align: center; padding: 14px 10px 12px; background: linear-gradient(#141414, #262626); border-bottom: 2px solid #55534d; font-size: 30px; font-weight: bold; letter-spacing: 3px; text-shadow: 2px 2px 0 #000; }
+  header small { display: block; font-size: 13px; letter-spacing: 6px; color: #04cc92; }
+  main { width: 100%; max-width: 500px; padding: 22px 20px; margin: 0 auto; }
+  @media (min-aspect-ratio: 1/1) { main { margin: 0 0 0 6vw; max-width: 460px; } }
+  input, select { width: 100%; margin-bottom: 8px; padding: 7px 12px; font: bold 17px Georgia, serif; color: #e8e4da; background: rgba(120,118,110,.35); border: 1px solid #77746b; border-radius: 6px; text-shadow: 1px 1px 0 #000; }
+  input { user-select: text; }
+  input::placeholder { color: #d6d2c8; }
+  option { background: #2a2a2a; }
+  #games { display: flex; flex-wrap: wrap; gap: 16px; padding-top: 12px; }
+  .game { position: relative; width: 96px; height: 96px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; text-decoration: none; color: #fff; background: #2b2005; border: 2px solid #d9a63c; box-shadow: 0 0 0 2px #000; transition: transform .12s, box-shadow .12s; }
+  .game:hover, .game:focus-visible { transform: scale(1.07); box-shadow: 0 0 14px 2px #d9a63c; outline: none; }
+  .game img { width: 58px; height: 58px; object-fit: contain; pointer-events: none; }
+  .game b { font: bold 15px "Segoe UI", sans-serif; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000; }
+  #empty { display: none; opacity: .7; }
+</style>
+</head>
+<body>
+<div class="bg"></div>
+<header>TRACKER<small>WILLXTRACKER</small></header>
+<main>
+  <input id="search" type="search" placeholder="Chercher un jeu…" aria-label="Chercher un jeu">
+  <select id="series" aria-label="Filtrer par jeu"></select>
+  <div id="games"></div>
+  <p id="empty">Aucun jeu trouvé.</p>
+  <p style="margin-top:22px"><a href="credits.html" style="color:#d6d2c8">Crédits et licences</a></p>
+</main>
+
+<script>
+// Pour ajouter un jeu : une ligne ici (page du tracker + icône).
+const GAMES = [
+  { name: "OOTRR", full: "Ocarina of Time Remake", series: "Ocarina of Time", page: "ootrr.html", icon: "items/Ocarina.png" },
+  { name: "OOTR", full: "Ocarina of Time Randomizer", series: "Ocarina of Time", page: "ootr.html", icon: "items/ootr/ocarina_of_time.png" },
+  { name: "MMR", full: "Majora's Mask Randomizer", series: "Majora's Mask", page: "mmr.html", icon: "items/mm/majora.png" },
+  { name: "ALTTPR", full: "A Link to the Past Randomizer", series: "A Link to the Past", page: "alttpr.html", icon: "items/alttp/triforce_piece.png" },
+  { name: "TPR", full: "Twilight Princess Randomizer", series: "Twilight Princess", page: "tpr.html", icon: "items/tp/r6c9.png" },
+  { name: "WWR", full: "Wind Waker Randomizer", series: "The Wind Waker", page: "wwr.html", icon: "items/ww/item2.png" },
+  { name: "SSR", full: "Skyward Sword Randomizer", series: "Skyward Sword", page: "ss.html", icon: "items/ss/Goddess_Harp.png" },
+  { name: "Z1R", full: "Zelda 1 Randomizer", series: "The Legend of Zelda", page: "z1r.html", icon: "items/z1/woodsword.png" },
+  { name: "Z2R", full: "Zelda II Randomizer", series: "Zelda II: The Adventure of Link", page: "z2r.html", icon: "items/z2r/link.png" },
+  { name: "TMCR", full: "The Minish Cap Randomizer", series: "The Minish Cap", page: "tmcr.html", icon: "items/tmcr/items/Generic Green Kinstone.png" },
+  { name: "LADXR", full: "Link's Awakening DX Randomizer", series: "Link's Awakening", page: "ladxr.html", icon: "items/ladxr/egg.png" },
+  { name: "OOSR", full: "Oracle of Seasons Randomizer", series: "Oracle of Seasons", page: "oosr.html", icon: "items/oosr/items/rod.png" },
+  { name: "OOAR", full: "Oracle of Ages Randomizer", series: "Oracle of Ages", page: "ooar.html", icon: "items/ooar/items/harp.png" },
+  { name: "STR", full: "Spirit Tracks Randomizer", series: "Spirit Tracks", page: "str.html", icon: "items/st/spirit_flute.png" },
+  { name: "PHR", full: "Phantom Hourglass Randomizer", series: "Phantom Hourglass", page: "phr.html", icon: "items/ph/phantomhourglass.png" },
+  { name: "ALBWR", full: "A Link Between Worlds Randomizer", series: "A Link Between Worlds", page: "lbwr.html", icon: "items/lbwr/albwr_icon.png" },
+  { name: "LASR", full: "Link's Awakening Switch Randomizer", series: "Link's Awakening", page: "lasr.html", icon: "items/lasr/lasr_icon.png" },
+];
+
+const search = document.getElementById("search"), series = document.getElementById("series");
+const gamesEl = document.getElementById("games"), empty = document.getElementById("empty");
+series.add(new Option("Tous les jeux", ""));
+[...new Set(GAMES.map(g => g.series))].forEach(s => series.add(new Option(s)));
+
+function render() {
+  const q = search.value.trim().toLowerCase();
+  const list = GAMES.filter(g => (!series.value || g.series === series.value) && `${g.name} ${g.full}`.toLowerCase().includes(q));
+  gamesEl.replaceChildren(...list.map(g => {
+    const a = document.createElement("a");
+    a.className = "game";
+    a.href = g.page;
+    a.title = g.full;
+    a.innerHTML = `<img alt=""><b></b>`;
+    a.querySelector("img").src = g.icon;
+    a.querySelector("b").textContent = g.name;
+    return a;
+  }));
+  empty.style.display = list.length ? "none" : "block";
+}
+search.addEventListener("input", render);
+series.addEventListener("change", render);
+render();
+</script>
+</body>
+</html>

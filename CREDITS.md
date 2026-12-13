@@ -1,0 +1,36 @@
+# Crédits
+
+WillxTracker réutilise le travail de plusieurs projets communautaires. Les textes de licence sont dans `licenses/`.
+
+## Packs de trackers et projets
+
+| Tracker | Source | Auteurs | Licence |
+|---|---|---|---|
+| ALTTPR | Official ALTTPR Support (EmoTracker) | EmoSaru | MIT |
+| TMCR | Minish Cap Randomizer Map Tracker | Deoxis Hysteria (licence : (c) EmoSaru) | MIT |
+| WWR | ww-poptracker 1.3.0 | Mysteryem, Ouro, Thomas Barlow | MIT |
+| WWR | wwrando ; préréglages d'Archipelago | tanjo3 et collaborateurs | MIT (préréglages) |
+| MMR | Majora's Mask AP PopTracker 0.9.5.3 | Seto, maintenu par G4M3R L1F3 | MIT |
+| OOTR | Ship of Harkinian AP Tracker (cartes : Peardian) | OnlySpaghettiCode | MIT |
+| OOTR | Logique d'Ocarina of Time Randomizer (via Archipelago) | équipe OoTR | MIT |
+| OOSR | Oracle of Seasons Tracker 10.2.1 | OmegaZeron | MIT |
+| OOAR | Oracle of Ages Randomizer 0.9.13 | Brooty, Dranzior | MIT |
+| Z2R | Zelda II Archipelago Tracker ; règles de l'apworld | palex00 ; Pink Switch | MIT (pack) |
+| STR | Spirit Tracks AP Tracker | ZobeePlays, Carrotinator | MIT |
+| STR | Cartes et checks du monde Archipelago | DayKat, 1313e, Carrotinator, TriforceDrummer, Nepecute, Catzador | à confirmer |
+| LBWR | ALBW Auto PopTracker | Legend, maintenu par guigui0246 | **GPL-3.0** |
+| SSR | SS-Randomizer-Tracker | robojumper | **GPL-3.0** |
+| TPR | LinSoTracker « Twilight Princess » | Korambu, LinSoraK, Luzagar | à confirmer |
+| TPR | Drapeaux tirés de Twilight_Princess_apworld | WritingHusky | MIT |
+| Z1R | Z1R Tracker (EmoTracker) | Dudude Dude | à confirmer |
+| LASR | Pack PopTracker lasr_brooty | Br00ty | à confirmer (aucune licence dans le pack) |
+| LADXR | Données et logique de carte | à confirmer | à confirmer |
+| PHR | Monde Archipelago Phantom Hourglass | à confirmer | à confirmer |
+| OOTRR | OoT Randomizer Remake / Longshot | ItZPomme | à confirmer |
+
+## Jeux et images
+
+The Legend of Zelda, ses personnages et ses images appartiennent à Nintendo. WillxTracker est un projet
+de fan, gratuit, non affilié à Nintendo. Aucun jeu n'est fourni.
+
+Un oubli ou une erreur dans ces crédits ? Ouvrez une « issue » sur la page du projet.
