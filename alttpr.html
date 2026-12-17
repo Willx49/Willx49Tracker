@@ -212,6 +212,7 @@ const EQUIP = [
   S("armor", "Tunique verte → bleue → rouge", ["green_mail.png", "blue_mail.png", "red_mail.png"]),
   S("magic", "Magie ½", ["half_magic.png"], {"caption": "Magie ½"}),
   C("hearts", "Réceptacles de cœur", "heartcontainer.png", 11),
+  S("aga", "Agahnim vaincu (ouvre le Dark World)", ["agahnim.png"]),
   C("triforce", "Morceaux de Triforce (Maj+clic = ±10)", "triforce_piece.png", 90, {"wide": true}),
 ];
 
@@ -425,7 +426,8 @@ function renderDef(def, el, img, badge) {
   } else {
     img.src = IMG(def.image);
     el.classList.toggle("off", v === 0);
-    badge.textContent = v > 0 || def.wide ? v : "";
+    // petites clés : toujours « obtenu/total » (coffres, pots et ennemis)
+    badge.textContent = def.id.startsWith("sk_") ? `${v}/${def.max}` : v > 0 || def.wide ? v : "";
     badge.classList.toggle("max", v === def.max);
   }
 }
@@ -441,12 +443,16 @@ fill("g-medals", QUEST.filter(d => d.id.endsWith("_m")));   // médaillons
 
 // Clés
 const keysEl = document.getElementById("g-keys");
+// Petites clés données par des pots ou des ennemis : salles concernées (drapeau « clé ramassée »)
+const KEY_DROPS = { hc: [114, 113, 33], ep: [186, 153], dp: [67, 83, 99], at: [176, 208], sp: [22, 53, 54, 55, 56], sw: [86, 57],
+  tt: [171, 188], ip: [14, 62, 63, 159], mm: [161, 179, 193], tr: [182, 19], gt: [138, 155, 61, 123] };
 DUNGEONS.forEach(d => {
+  const keyMax = d.keys + (KEY_DROPS[d.id]?.length || 0);
   const wrap = document.createElement("div");
   wrap.className = "dungeon";
   const pair = document.createElement("div");
   pair.className = "pair";
-  if (d.keys) pair.appendChild(makeCell({ id: "sk_" + d.id, name: `Petites clés – ${d.name}`, type: "count", image: d.small, max: d.keys }, renderDef));
+  if (keyMax) pair.appendChild(makeCell({ id: "sk_" + d.id, name: `Petites clés – ${d.name}`, type: "count", image: d.small, max: keyMax }, renderDef));
   if (d.boss) pair.appendChild(makeCell({ id: "bk_" + d.id, name: `Clé du boss – ${d.name}`, type: "stages", images: [d.boss] }, renderDef));
   const name = document.createElement("div");
   name.className = "name";
@@ -899,6 +905,7 @@ function readGame(mem) {
   v.boots = on(b(0x355)); v.flippers = on(b(0x356)); v.glove = b(0x354);
   v.sword = b(0x359) === 0xFF ? 0 : b(0x359); v.shield = b(0x35A); v.armor = b(0x35B) + 1;
   v.magic = on(b(0x37B));
+  v.aga = on(b(0x3C5) >= 3);   // progression : Agahnim vaincu
   v.hearts = Math.max(0, Math.floor(b(0x36C) / 8) - 3);
   v.triforce = b(0x418);
   // pendentifs et cristaux (les cristaux rouges sont les bits 0x04 et 0x01)
@@ -915,6 +922,16 @@ function readGame(mem) {
   return v;
 }
 const KEEP = ["bombs", "mushroom"];   // consommables : une fois obtenus, ils restent cochés
+
+// le compteur du jeu ne voit que les clés de coffres : on ajoute celles ramassées dans les pots / sur les ennemis
+function addKeyDrops(values, mem) {
+  for (const [id, rooms] of Object.entries(KEY_DROPS)) {
+    const n = rooms.filter(r => mem[r * 2 + 1] & 0x04).length;
+    state["drop_" + id] = n;
+    values["sk_" + id] += n;
+  }
+  return values;
+}
 
 function autoApply(values) {
   let changed = 0;
@@ -1004,7 +1021,7 @@ async function autoTick() {
     }
     const mem = await request(AUTO.ws, "GetAddress", ["F5F000", (BASE + SIZE).toString(16).toUpperCase()], BASE + SIZE);   // salles, monde et inventaire
     if (!AUTO.on) return;
-    autoApply(readGame(mem.subarray(BASE)));
+    autoApply(addKeyDrops(readGame(mem.subarray(BASE)), mem));
     window.mapAuto?.(mem);
     autoStatus("Auto-tracking : ON · jeu connecté", "ok", `Connecté à ${AUTO.device} : clic pour désactiver`);
   } catch {
@@ -1041,5 +1058,6 @@ document.getElementById("reset").addEventListener("click", () => {
 <script src="sec_size.js"></script>
 <script src="ap_tables.js"></script>
 <script src="ap_client.js"></script>
+<script src="options_btn.js"></script>
 </body>
 </html>

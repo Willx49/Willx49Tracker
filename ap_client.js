@@ -321,13 +321,15 @@
     alttpr: () => ({ games: ["A Link to the Past"], items: c => setCells(lttpItems(c)),
       checks: list => {
         const seen = new Set(list.map(l => l.name)), done = (state.map_done ||= {});
-        for (const [key, names] of Object.entries(T.alttpr)) {
+        const table = { ...T.alttpr, "Agahnim/Coffres": ["Castle Tower - Room 03", "Castle Tower - Dark Maze"] };
+        for (const [key, base] of Object.entries(table)) {
+          const names = /\/(Dungeon|Escape)$/.test(key) ? base.concat(Object.entries(table)
+            .filter(([k]) => k.split("/")[0] === key.split("/")[0]).flatMap(([, l]) => l).filter(x => / - Boss$/.test(x))) : base;
           const node = Object.values(MAPDATA).map(m => m[key.split("/")[0]]).find(Boolean);
           const section = node?.sections.find(s => s.name === key.split("/")[1]);
           const n = names.filter(x => seen.has(x)).length;
           if (!section || !n) continue;
-          // coffres de donjon : cartes et boussoles comptent aussi, on garde 1 coffre tant qu'il en reste à ouvrir
-          const v = Math.max(done[key] || 0, n === names.length ? section.count : Math.min(n, section.count - 1));
+          const v = Math.max(done[key] || 0, n === names.length ? section.count : Math.min(n, section.count));
           if (v) done[key] = v;
         }
         save();

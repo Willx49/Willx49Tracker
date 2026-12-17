@@ -9,7 +9,7 @@
           --on: #1f6b57; --sec: #151a24; --h4: #9fb0d0; --btn-line: #555d73; --btn-txt: #dddddd; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--page); color: var(--txt); font: 13px "Segoe UI", sans-serif; }
-  header { display: flex; flex-wrap: wrap; gap: 4px 8px; justify-content: space-between; align-items: center; padding: 6px 10px; background: var(--hdr); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 50; }
+  header { display: flex; flex-wrap: wrap; gap: 4px 8px; justify-content: space-between; align-items: center; padding: 6px 10px; background: var(--hdr); border-bottom: 1px solid var(--line); position: relative; z-index: 50; }
   button, select, input { background: var(--btn); color: var(--btn-txt); border: 1px solid var(--btn-line); border-radius: 4px; padding: 3px 8px; font: inherit; cursor: pointer; }
   button:hover { background: var(--btn-hover); }
   button.on { background: var(--on); border-color: #3fb391; }
@@ -17,7 +17,7 @@
   .grp { display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
   #wrap { display: flex; align-items: flex-start; gap: 10px; padding: 0 10px 40px; }
   #wrap > main, #wrap > #smap { flex: 1 1 0; min-width: 0; }
-  #wrap > #smap { position: sticky; top: 46px; margin-top: 8px; }
+  #wrap > #smap { position: sticky; top: 0; margin-top: 8px; }
   #wrap.dock-left { flex-direction: row-reverse; }
   #wrap.dock-top, #wrap.dock-bottom { flex-direction: column; }
   #wrap.dock-top > #smap { order: -1; }
@@ -78,7 +78,8 @@
   /* ----- Go Mode ----- */
   #gomode.on { background: radial-gradient(circle, rgba(255,40,40,.35), rgba(0,0,0,.28) 70%); animation: gobox 1.2s ease-in-out infinite; }
   #gomode.on.rb img { animation: gorainbow 1.6s linear infinite; }
-  #gomode:not(.on) img { opacity: .55; filter: grayscale(.6); }
+  #gomode:not(.on) img { display: none; }   /* éteint : juste « GO MODE », comme les autres trackers */
+  #gomode:not(.on)::after { content: "GO\A MODE"; white-space: pre; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 900 calc(var(--cell) * .2)/1.05 "Segoe UI", sans-serif; letter-spacing: 1px; text-align: center; color: #9a9a9a; pointer-events: none; }
   @keyframes gorainbow { 0% { filter: hue-rotate(0deg) saturate(1.4) drop-shadow(0 0 4px #fff); } 100% { filter: hue-rotate(360deg) saturate(1.4) drop-shadow(0 0 4px #fff); } }
   @keyframes gobox { 0%,100% { box-shadow: 0 0 4px 0 rgba(255,40,40,.5); } 50% { box-shadow: 0 0 14px 3px rgba(255,40,40,.95); } }
   /* ----- Menu Thème ----- */
@@ -449,7 +450,7 @@ for (const [sec, btn] of Object.entries(OPT)) {
   $(btn).onclick = () => { S.hid[sec] = !S.hid[sec]; apply(); save(); freeLayout(); };
   apply();
 }
-$("bmap").onclick = () => { S.showmap = !S.showmap; $("smap").classList.toggle("hide", !S.showmap); $("bmap").classList.toggle("on", S.showmap); save(); };
+$("bmap").onclick = () => { S.showmap = !S.showmap; $("smap").classList.toggle("hide", !S.showmap); $("bmap").classList.toggle("on", S.showmap); applyDock(); freeLayout(); save(); window.paintMap?.(); };
 $("smap").classList.toggle("hide", !S.showmap); $("bmap").classList.toggle("on", S.showmap);
 
 // ---------- Thème + image du Go Mode (comme les autres trackers) ----------
@@ -507,7 +508,34 @@ paintTheme(themeData(activeTheme));
 $("btheme").onclick = () => { if (panel.classList.contains("open")) panel.className = ""; else renderPanel(); };
 
 // ---------- Taille des cases, reset ----------
-function setCell(v) { S.cell = Math.max(24, Math.min(90, v)); document.documentElement.style.setProperty("--cell", S.cell + "px"); $("zv").textContent = S.cell + "px"; save(); }
+// Largeur, comme les autres trackers : tout le tracker (onglets et cases) grandit ou rétrécit d'un bloc.
+// Carte fermée : jusqu'à 100 %, centré. En placement libre, la disposition est gardée et zoomée avec le reste.
+const maxSplit = () => (S.showmap ? 80 : 100);
+const sideDock = () => !S.showmap || (S.dock || "right") === "right" || S.dock === "left";
+const splitNow = () => Math.min(maxSplit(), S.split || 50);
+const mainZoom = () => parseFloat(document.querySelector("#wrap > main").style.zoom) || 1;
+function zoomMain() {
+  const wrap = $("wrap"), mn = wrap.querySelector(":scope > main");
+  const small = Math.min(1, S.cell / 44);   // sous 44px : tout rapetisse sans se replacer
+  if (!sideDock()) {
+    mn.style.zoom = mn.style.flex = mn.style.width = mn.style.marginInline = "";
+    if (small < 1) { const w = mn.offsetWidth; mn.style.width = w + "px"; mn.style.zoom = small; mn.style.marginInline = "auto"; }
+    return;
+  }
+  let natural = 372;   // largeur d'origine : une rangée de 7 cases
+  if (S.free && S.pos) {
+    const old = mainZoom();
+    natural = Math.max(natural, ...SEC_IDS.filter(id => S.pos[id] && $(id).classList.contains("free") && !$(id).classList.contains("hide"))
+      .map(id => S.pos[id].x + $(id).getBoundingClientRect().width / old));
+  }
+  const style = getComputedStyle(wrap), room = wrap.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const z = Math.max(0.2, Math.min(4, (room * splitNow() / 100 - (S.showmap ? 5 : 0)) / natural));
+  mn.style.zoom = z * small;
+  mn.style.flex = `0 0 ${natural}px`;
+  mn.style.width = natural + "px";
+  mn.style.marginInline = S.showmap ? "" : "auto";
+}
+function setCell(v) { S.cell = Math.max(24, Math.min(90, v)); document.documentElement.style.setProperty("--cell", Math.max(44, S.cell) + "px"); $("zv").textContent = S.cell + "px"; save(); zoomMain(); }
 $("zm").onclick = () => setCell(S.cell - 4); $("zp").onclick = () => setCell(S.cell + 4);
 $("reset").onclick = () => {
   if (!confirm("Tout remettre à zéro (objets et checks cochés) ? Les réglages du seed sont gardés.")) return;
@@ -589,13 +617,14 @@ $("resetorder").onclick = () => {
 let zTop = 5, dragging = false;
 function freeLayout() {
   if (dragging) return;
+  zoomMain();
   const main = document.querySelector("main"), on = !!S.free;
   document.body.classList.toggle("freeon", on);
   $("bfree").classList.toggle("on", on);
   for (const id of SEC_IDS) $(id).draggable = document.body.classList.contains("unlocked") && !on;
   if (!on) {
     for (const id of SEC_IDS) { const e = $(id); e.classList.remove("free"); e.style.left = e.style.top = e.style.width = e.style.zIndex = ""; }
-    main.style.minHeight = ""; return;
+    main.style.minHeight = ""; zoomMain(); return;
   }
   S.pos = S.pos || {};
   const vis = SEC_IDS.filter(id => !$(id).classList.contains("hide"));
@@ -606,7 +635,7 @@ function freeLayout() {
     e.style.left = (p.x / z) + "px"; e.style.top = (p.y / z) + "px";
     e.style.width = p.w ? p.w + "px" : "";
   };
-  const bottom = () => vis.reduce((m, id) => S.pos[id] ? Math.max(m, S.pos[id].y + $(id).getBoundingClientRect().height) : m, 0);
+  const bottom = () => vis.reduce((m, id) => S.pos[id] ? Math.max(m, S.pos[id].y + secSize(id).h) : m, 0);
   vis.filter(id => S.pos[id]).forEach(put);
   for (const id of vis.filter(id => !S.pos[id])) {   // onglet réaffiché sans position : en dessous des autres
     S.pos[id] = { x: 0, y: bottom() + 10, w: 0 }; put(id);
@@ -614,9 +643,10 @@ function freeLayout() {
   for (let pass = 0; pass < 2; pass++) for (const id of vis) settle(id);   // aucun onglet ne chevauche un autre
   save();
   main.style.minHeight = (bottom() + 12) + "px";
+  zoomMain();
 }
 // ----- anti-chevauchement -----
-const secSize = id => { const b = $(id).getBoundingClientRect(); return { w: b.width, h: b.height }; };
+const secSize = id => { const b = $(id).getBoundingClientRect(), k = mainZoom(); return { w: b.width / k, h: b.height / k }; };
 const secRect = (id, x = S.pos[id].x, y = S.pos[id].y) => ({ x, y, ...secSize(id) });
 const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const othersOf = id => SEC_IDS.filter(k => k !== id && S.pos && S.pos[k] && $(k).classList.contains("free") && !$(k).classList.contains("hide"));
@@ -658,7 +688,8 @@ function enableFree() {   // chaque onglet garde exactement sa place actuelle
   for (const id of SEC_IDS) {
     const e = $(id); if (e.classList.contains("hide") || S.pos[id]) continue;
     const r = e.getBoundingClientRect(), z = (S.tz[id] || 100) / 100;
-    S.pos[id] = { x: Math.round(r.left - mr.left), y: Math.round(r.top - mr.top), w: Math.round(r.width / z) };
+    const k = mainZoom();
+    S.pos[id] = { x: Math.round((r.left - mr.left) / k), y: Math.round((r.top - mr.top) / k), w: Math.round(r.width / k / z) };
   }
   S.free = true; save(); freeLayout();
 }
@@ -672,7 +703,7 @@ for (const id of SEC_IDS) {
     const p = S.pos[id], x0 = e.clientX, y0 = e.clientY, px = p.x, py = p.y;
     dragging = true;
     const move = ev => {   // l'onglet suit la souris, par-dessus les autres ; la place est ajustée au relâchement
-      const nx = Math.max(0, Math.round(px + ev.clientX - x0)), ny = Math.max(0, Math.round(py + ev.clientY - y0));
+      const k = mainZoom(), nx = Math.max(0, Math.round(px + (ev.clientX - x0) / k)), ny = Math.max(0, Math.round(py + (ev.clientY - y0) / k));
       moveSec(id, nx, ny);
     };
     const up = () => {
@@ -696,13 +727,14 @@ $("block").onclick = () => setLock(!document.body.classList.contains("unlocked")
 // ---------- Carte : place, largeur, verrou ----------
 function applyDock() {
   const w = $("wrap"), d = S.dock || "right";
-  w.className = "dock-" + d;
+  w.className = "dock-" + (S.showmap ? d : "right");
   $("dock").value = d;
-  const row = d === "left" || d === "right", sp = S.split || 50;
+  const row = sideDock(), sp = splitNow();
   $("wv").textContent = sp + "%";
   const mn = document.querySelector("#wrap > main"), mp = $("smap");
-  if (row) { mn.style.flex = `0 0 calc(${sp}% - 5px)`; mp.style.flex = "1 1 0"; } else { mn.style.flex = ""; mp.style.flex = ""; }
+  mp.style.flex = row ? "1 1 0" : "";
   $("wm").disabled = $("wp").disabled = !row;
+  zoomMain();
   $("mapwrap").style.maxHeight = (d === "top" || d === "bottom") ? "78vh" : "calc(100vh - 190px)";
 }
 function applyMapLock() {
@@ -711,8 +743,8 @@ function applyMapLock() {
   for (const id of ["dock", "mz", "mp", "np", "nm"]) $(id).disabled = l;
 }
 $("maplock").onclick = () => { S.maplock = !S.maplock; applyMapLock(); save(); };
-$("wm").onclick = () => { S.split = Math.max(20, (S.split || 50) - 5); applyDock(); save(); window.paintMap?.(); };
-$("wp").onclick = () => { S.split = Math.min(80, (S.split || 50) + 5); applyDock(); save(); window.paintMap?.(); };
+$("wm").onclick = () => { S.split = Math.max(20, splitNow() - 5); applyDock(); save(); window.paintMap?.(); };
+$("wp").onclick = () => { S.split = Math.min(maxSplit(), splitNow() + 5); applyDock(); save(); window.paintMap?.(); };
 $("dock").onchange = () => { S.dock = $("dock").value; applyDock(); save(); window.paintMap?.(); };
 
 // ---------- Auto-tracking BizHawk (lua/ooar_autotracker.lua -> /ooar) ----------
@@ -814,5 +846,6 @@ applyDock(); applyMapLock(); setCell(S.cell); freeLayout();
 <script src="ooar_map.js"></script>
 <script src="sec_size.js"></script>
 <script src="ap_client.js"></script>
+<script src="options_btn.js"></script>
 </body>
 </html>

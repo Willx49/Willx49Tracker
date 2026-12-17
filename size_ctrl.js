@@ -47,7 +47,7 @@
     // cases redimensionnées : le tracker garde sa largeur, le nombre de cases par rangée s'adapte.
     // Chaque grille part de sa propre largeur de colonne d'origine (certaines ont leur propre nombre de colonnes).
     function sizeCells() {
-      const k = st.cell / BASE;
+      const k = Math.max(1, st.cell / BASE);   // en dessous de 64px on ne replace rien : tout rapetisse (voir shrink)
       for (const g of app.querySelectorAll(".grid")) {
         g.style.gridTemplateColumns = ""; g.style.removeProperty("--cell");
         if (k === 1) continue;
@@ -63,16 +63,24 @@
       }
       window.SecSize?.apply();   // réglages propres à chaque onglet, par-dessus la taille commune
     }
-    // largeur (trackers sans carte) : le zoom automatique de la page est réduit d'autant, tracker centré
-    if (widthBox) {
+    // Sous 64px : le tracker entier rapetisse (même disposition). Sans carte, la « Largeur » le réduit aussi.
+    {
       const fit = window.fitToWindow;
-      const narrow = () => {
-        const root = document.documentElement;
-        app.style.marginLeft = app.style.marginRight = st.width < 100 ? "auto" : "";
-        if (st.width < 100) root.style.zoom = (parseFloat(root.style.zoom) || 1) * st.width / 100;
+      const shrink = () => {
+        const small = Math.min(1, st.cell / BASE);
+        if (widthBox) {
+          const root = document.documentElement, f = small * st.width / 100;
+          app.style.marginLeft = app.style.marginRight = f < 1 ? "auto" : "";
+          if (f < 1) root.style.zoom = (parseFloat(root.style.zoom) || 1) * f;
+        } else if (small < 1) {
+          const z = (parseFloat(app.style.zoom) || 1) * small;
+          app.style.zoom = z;
+          app.querySelectorAll(":scope > header, :scope > #themepanel").forEach(el => { el.style.zoom = 1 / z; });   // boutons à taille fixe
+          window.afterZoom?.();
+        }
       };
-      window.fitToWindow = () => { fit?.(); narrow(); };
-      window.addEventListener("resize", narrow);   // après le zoom automatique de la page
+      window.fitToWindow = () => { fit?.(); shrink(); };
+      window.addEventListener("resize", shrink);   // après le zoom automatique de la page
     }
 
     const change = (key, delta, lo, hi) => {

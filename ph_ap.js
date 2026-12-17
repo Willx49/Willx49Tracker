@@ -77,6 +77,7 @@
 
   // on n'enlève jamais rien, et un clic de ta part n'est pas réécrit sans nouveauté
   function applyItems() {
+    window.phLogic?.received(received.map(id => itemName[id]).filter(Boolean));
     for (const [id, v] of Object.entries(itemValues())) {
       const cell = CELLS[id];
       if (!cell || last[id] === v) continue;
@@ -175,6 +176,7 @@
       status("Archipelago : refusé", "err", /Password/.test(why) ? "Mot de passe incorrect." : /Slot/.test(why) ? "Nom de joueur inconnu dans cette partie." : "Connexion refusée : " + why);
     } else if (p.cmd === "Connected") {
       received = []; last = {}; slot = p.slot_data || {};
+      window.phLogic?.slot(p.slot_data);
       applyChecks(p.checked_locations);
       status("Archipelago : connecté", "ok", "Connecté. Les checks et les objets se cochent tout seuls.");
       panel.style.display = "none";
@@ -188,6 +190,7 @@
     }
   }
   function stop() {
+    window.phLogic?.received(null);
     prefs.on = false; keep(); close();
     status("Archipelago : OFF", "off");
   }

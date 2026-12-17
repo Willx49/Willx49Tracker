@@ -88,6 +88,7 @@
     }
   }
   function applyItems() {
+    window.stLogic?.received(received.map(id => itemName[id]).filter(Boolean));
     const { values, rails } = itemValues();
     raise(values);
     let drawn = false;
@@ -192,6 +193,7 @@
       status("Archipelago : refusé", "err", /Password/.test(why) ? "Mot de passe incorrect." : /Slot/.test(why) ? "Nom de joueur inconnu dans cette partie." : "Connexion refusée : " + why);
     } else if (p.cmd === "Connected") {
       received = []; last = {}; lit = new Set(); slot = p.slot_data || {};
+      window.stLogic?.slot(p.slot_data);
       applyChecks(p.checked_locations);
       status("Archipelago : connecté", "ok", "Connecté. Les checks et les objets se cochent tout seuls.");
       panel.style.display = "none";
@@ -205,6 +207,7 @@
     }
   }
   function stop() {
+    window.stLogic?.received(null);
     prefs.on = false; keep(); close();
     status("Archipelago : OFF", "off");
   }

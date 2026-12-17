@@ -7,6 +7,7 @@ WillxTracker réutilise le travail de plusieurs projets communautaires. Les text
 | Tracker | Source | Auteurs | Licence |
 |---|---|---|---|
 | ALTTPR | Official ALTTPR Support (EmoTracker) | EmoSaru | MIT |
+| ALTTPR | A Link to the Past Archipelago (PopTracker) : adresses des coffres et des clés, image d'Agahnim | StripesOO7 (licence : (c) EmoSaru, Stripes007) | MIT |
 | TMCR | Minish Cap Randomizer Map Tracker | Deoxis Hysteria (licence : (c) EmoSaru) | MIT |
 | WWR | ww-poptracker 1.3.0 | Mysteryem, Ouro, Thomas Barlow | MIT |
 | WWR | wwrando ; préréglages d'Archipelago | tanjo3 et collaborateurs | MIT (préréglages) |
@@ -18,6 +19,7 @@ WillxTracker réutilise le travail de plusieurs projets communautaires. Les text
 | Z2R | Zelda II Archipelago Tracker ; règles de l'apworld | palex00 ; Pink Switch | MIT (pack) |
 | STR | Spirit Tracks AP Tracker | ZobeePlays, Carrotinator | MIT |
 | STR | Cartes et checks du monde Archipelago | DayKat, 1313e, Carrotinator, TriforceDrummer, Nepecute, Catzador | à confirmer |
+| STR | Logique des checks (règles du monde Archipelago, traduites en JavaScript) | auteurs du monde tloz_st | à confirmer |
 | LBWR | ALBW Auto PopTracker | Legend, maintenu par guigui0246 | **GPL-3.0** |
 | SSR | SS-Randomizer-Tracker | robojumper | **GPL-3.0** |
 | TPR | LinSoTracker « Twilight Princess » | Korambu, LinSoraK, Luzagar | à confirmer |
@@ -26,6 +28,7 @@ WillxTracker réutilise le travail de plusieurs projets communautaires. Les text
 | LASR | Pack PopTracker lasr_brooty | Br00ty | à confirmer (aucune licence dans le pack) |
 | LADXR | Données et logique de carte | à confirmer | à confirmer |
 | PHR | Monde Archipelago Phantom Hourglass | à confirmer | à confirmer |
+| PHR | Logique des checks (règles du monde Archipelago, traduites en JavaScript) | auteurs du monde tloz_ph | à confirmer |
 | OOTRR | OoT Randomizer Remake / Longshot | ItZPomme | à confirmer |
 
 ## Jeux et images

@@ -12,6 +12,11 @@
   const left = name => !done()[name];
   const setDone = (name, on) => { if (on) done()[name] = 1; else delete done()[name]; };
 
+  // ----- Logique (mondes Archipelago) : 2 = faisable, 1 = hors logique, 0 = pas possible -----
+  const logic = window.DSLogic?.init("st");
+  window.stLogic = logic;
+  const levelOf = name => logic?.on ? logic.level(name) ?? 2 : 2;
+
   // ----- Affichage -----
   const style = document.createElement("style");
   style.textContent = `
@@ -35,6 +40,10 @@
     #map .point:hover { outline: 2px solid #fff; z-index: 2; }
     #map .point.yes { background: #17d417; }  #map .point.maybe { background: #f5d018; }
     #map .point.empty { background: #5a5a5a; }
+    #map .point.part { background: #ff9d00; }  #map .point.no { background: #e03131; }
+    #mmopts { max-height: 260px; overflow: auto; }  #mmopts[hidden] { display: none; }
+    #mmopts label.wide { display: flex; justify-content: space-between; margin-right: 0; }
+    #mappop .wwchk.maybe { color: #f5d018; }  #mappop .wwchk.no { color: #ff6b6b; }
     #worldmap > img { image-rendering: pixelated; }
     #mmopts { font-size: 12px; margin-bottom: 8px; padding: 6px 8px; background: #1d1d22; border: 1px solid #666; border-radius: 6px; }
     #mmopts label { display: inline-flex; gap: 5px; align-items: center; margin: 3px 12px 3px 0; }
@@ -56,7 +65,10 @@
     <span title="Taille de la carte dans la place qui lui reste">Carte <button data-size="-5">−</button> <b id="mapsize"></b> <button data-size="5">+</button></span>
     <label>Place <select data-pref="dock">${[["right", "À droite"], ["left", "À gauche"], ["top", "En haut"], ["bottom", "En bas"]].map(([v, t]) => `<option value="${v}"${v === prefs.dock ? " selected" : ""}>${t}</option>`).join("")}</select></label>
     <button id="maplock" title="Verrouiller la taille et la place de la carte"></button>
+    <label title="Colore les points selon ce que tu peux faire"><input type="checkbox" id="logicon"> Logique</label>
+    <button id="logicset" title="Réglages du seed utilisés par la logique">Réglages du seed</button>
     <b id="mapcount"></b></div>
+    <div id="mmopts" hidden></div>
     <div id="maptabs">${STMAP.tabs.map((t, i) => `<button data-tab="${i}">${esc(t.title)}</button>`).join("")}</div>
     <div id="mapfloors"></div>
     <div id="worldmap"><img alt=""></div>`;
@@ -110,7 +122,7 @@
     const { p, el } = open;
     const scroll = pop.scrollTop;
     pop.innerHTML = `<h5>${esc(p.name)}<span data-close>✕</span></h5>`
-      + p.checks.map((k, i) => `<div class="wwchk ${left(k) ? "yes" : "empty"}" data-i="${i}">${esc(k)}</div>`).join("")
+      + p.checks.map((k, i) => `<div class="wwchk ${left(k) ? ["no", "maybe", "yes"][levelOf(k)] : "empty"}" data-i="${i}">${esc(k)}</div>`).join("")
       + `<button class="all">Tout fait / tout remettre</button>`;
     pop.onclick = e => {
       e.stopPropagation();
@@ -137,7 +149,9 @@
       el.hidden = p.map !== now;
       if (el.hidden) return;
       const rest = p.checks.filter(left);
-      el.className = `point ${!rest.length ? "empty" : rest.length === p.checks.length ? "yes" : "maybe"}`;
+      const lv = rest.map(levelOf), ok = lv.filter(v => v === 2).length;
+      // vert : tout est faisable · orange : une partie · jaune : hors logique seulement · rouge : rien
+      el.className = `point ${!rest.length ? "empty" : ok === rest.length ? "yes" : ok ? "part" : lv.includes(1) ? "maybe" : "no"}`;
       el.title = p.checks.length > 1 ? `${p.name} : ${rest.length}/${p.checks.length} à faire` : p.checks[0];
     });
     view.querySelectorAll("[data-tab]").forEach(b => {
@@ -145,7 +159,8 @@
       b.textContent = `${STMAP.tabs[+b.dataset.tab].title} (${n})`;
     });
     const rest = ALL.filter(left).length;
-    $("#mapcount").textContent = `${ALL.length - rest} faits / ${rest} restants`;
+    const doable = logic?.on ? ` · ${ALL.filter(k => left(k) && levelOf(k) === 2).length} faisables` : "";
+    $("#mapcount").textContent = `${ALL.length - rest} faits / ${rest} restants${doable}`;
     drawPop();
   }
 
@@ -210,6 +225,33 @@
     if (isStrip()) sizeMap(Math.max(360, innerHeight - appEl.getBoundingClientRect().height - barHeight()));
   };
   button.addEventListener("click", closePop);
+
+  // ----- Logique : interrupteur, réglages du seed, mise à jour quand les objets changent -----
+  const optBox = $("#mmopts");
+  function drawOptions() {
+    const defs = logic.data.options;
+    optBox.innerHTML = `<div>Réglages de ton seed (ceux d'Archipelago). Ils sont remplis tout seuls quand tu es connecté au serveur.</div>`
+      + logic.data.used.filter(n => defs[n] && defs[n].kind !== "set").map(n => {
+        const d = defs[n], v = logic.value(n);
+        const input = d.kind === "toggle" ? `<input type="checkbox" data-opt="${n}"${v ? " checked" : ""}>`
+          : d.kind === "range" ? `<input type="number" data-opt="${n}" min="${d.min ?? 0}" max="${d.max ?? 99999}" value="${v}">`
+          : `<select data-opt="${n}">${Object.entries(d.choices).map(([k, c]) => `<option value="${c}"${c === v ? " selected" : ""}>${esc(k.replace(/_/g, " "))}</option>`).join("")}</select>`;
+        return `<label class="wide">${esc(d.title)} ${input}</label>`;
+      }).join("");
+  }
+  if (logic) {
+    $("#logicon").checked = logic.on;
+    $("#logicon").addEventListener("change", e => { logic.on = e.target.checked; paint(); });
+    $("#logicset").addEventListener("click", e => { e.stopPropagation(); if (optBox.hidden) drawOptions(); optBox.hidden = !optBox.hidden; fitToWindow(); });
+    optBox.addEventListener("click", e => e.stopPropagation());
+    optBox.addEventListener("change", e => {
+      const t = e.target.closest("[data-opt]"); if (!t) return;
+      logic.setOption(t.dataset.opt, t.type === "checkbox" ? +t.checked : +t.value);
+      paint();
+    });
+    let seen = "";   // objets cochés à la main ou par l'auto-tracking
+    setInterval(() => { const now = JSON.stringify(state); if (now !== seen) { seen = now; paint(); } }, 600);
+  } else { $("#logicon").parentElement.hidden = true; $("#logicset").hidden = true; }
 
   showControls();
   showTab();

@@ -8,6 +8,103 @@
   const keep = () => localStorage.setItem(PREF, JSON.stringify(prefs));
   const done = () => state.map_done || (state.map_done = {});   // « Lieu/Section » -> nombre de coffres pris
 
+  // ----- Donjons : TOUS les coffres + l'objet du boss, avec leurs drapeaux de salle (« salle:bit ») -----
+  // Adresses tirées de l'auto-tracking du pack PopTracker ALttP (SNESautotracking_ROMdata.lua).
+  const EP = "185:4 168:4 169:4 170:4 184:4 200:11", DP = "133:4 115:4 115:10 116:4 117:4 51:11",
+    POD = "58:4 42:5 42:4 43:4 25:4 25:5 26:4 26:5 26:6 9:4 10:4 106:4 106:5 90:11",
+    IP = "174:4 158:4 126:4 95:4 63:4 46:4 31:4 222:11", MM = "162:4 179:4 193:4 194:4 195:5 195:4 209:4 144:11",
+    TR = "214:4 182:4 183:4 183:5 20:4 213:4 213:5 213:6 213:7 36:4 4:4 164:11",
+    GT = "140:10 125:4 123:4 123:5 123:6 123:7 124:4 124:5 124:6 124:7 139:4 140:5 140:6 141:4 157:4 157:5 157:6 157:7 140:7 140:4 28:4 28:5 28:6",
+    GT_TOP = "61:4 61:5 61:6 77:4";
+  const BOTH = { "Eastern Palace/Dungeon": EP, "Desert Palace/Dungeon": DP, "Palace of Darkness/Dungeon": POD,
+    "Ice Palace/Dungeon": IP, "Misery Mire/Dungeon": MM, "Turtle Rock/Dungeon": TR,
+    "Ganon's Tower/Dungeon": GT, "Ganon's Tower/Tower": GT_TOP };
+  const STANDARD = { ...BOTH,
+    "Hyrule Castle & Sanctuary/Escape": "114:4 113:4 128:4 50:4 17:4 17:5 17:6 18:4",
+    "Agahnim/Coffres": "224:4 208:4",
+    "Tower of Hera/Dungeon": "135:10 119:4 135:4 39:4 39:5 7:11",
+    "Swamp Palace/Dungeon": "40:4 55:4 54:4 53:4 52:4 70:4 118:4 118:5 102:4 6:11",
+    "Skull Woods/Dungeon": "103:4 104:4 87:4 87:5 88:4 88:5 89:4 41:11",
+    "Thieves Town/Dungeon": "203:4 219:4 219:5 220:4 101:4 69:4 68:4 172:11" };
+  const KEYSANITY = { ...BOTH,
+    "Hyrule Castle & Sanctuary/Escape": "114:4 113:4 128:4 50:4", "Hyrule Castle & Sanctuary/Back": "17:4 17:5 17:6",
+    "Hyrule Castle & Sanctuary/Sanctuary": "18:4",
+    "Agahnim's Tower/Front": "224:4", "Agahnim's Tower/Back": "208:4",
+    "Tower of Hera/Lower": "135:10 119:4 135:4", "Tower of Hera/Upper": "39:4 39:5 7:11",
+    "Swamp Palace/Entrance": "40:4", "Swamp Palace/Bomb Wall": "55:4",
+    "Swamp Palace/Dungeon": "54:4 53:4 52:4 70:4 118:4 118:5 102:4 6:11",
+    "Skull Woods/Front": "103:4 104:4 87:4 87:5 88:4 88:5", "Skull Woods/Back": "89:4 41:11",
+    "Thieves Town/Front": "203:4 219:4 219:5 220:4", "Thieves Town/Back": "101:4 69:4 68:4 172:11" };
+  const roomFlag = t => { const [room, bit] = t.split(":").map(Number); return [room * 2 + (bit > 7 ? 1 : 0), 1 << (bit % 8)]; };
+  for (const [mode, map] of Object.entries(MAPDATA)) {
+    const table = mode.includes("keysanity") ? KEYSANITY : STANDARD;
+    const aga = map["Agahnim"];   // hors keysanity, les 2 coffres de la tour d'Agahnim manquaient
+    if (table === STANDARD && aga && !aga.sections.some(s => s.name === "Coffres")) aga.sections.unshift({ name: "Coffres", rules: [], count: 2 });
+    for (const [name, node] of Object.entries(map)) for (const s of node.sections) {
+      const list = table[`${name}/${s.name}`];
+      if (list) { s.flags = list.split(" ").map(roomFlag); s.count = s.flags.length; }
+    }
+  }
+
+  // ----- Condition de chaque coffre (une fois dans le donjon), dans le même ordre que les drapeaux ci-dessus -----
+  // « a,b » = a et b ; « a|b » = a ou b ; [x] = faisable sans x, mais hors logique. Logique sans glitch.
+  // Après « + » : ce qu'il faut en plus en keysanity (clés).
+  {
+    const DARK = "[lamp]", F = "", TOWER = "[bow],firesource";
+    const ARRGUS = "hammer,hookshot|[hammer],sword,hookshot|[hammer],silvers,hookshot";
+    const EYE = "[lamp],[cape]|[lamp],[byrna]|[lamp],[mirrorshield]";
+    const LEFT = "[hammer],[hookshot]|[hammer],boots", MID = "[hammer],[hookshot]|[somaria],[firerod]";
+    const rep = (r, n) => Array(n).fill(r);
+    const C = {
+      "Hyrule Castle & Sanctuary/Escape": [F, F, F, DARK, ...rep("lift1|[lamp]", 3), F],
+      "Hyrule Castle & Sanctuary/Back": rep("lift1+|[lamp]+hc_smallkey", 3),
+      "Hyrule Castle & Sanctuary/Sanctuary": [F],
+      "Agahnim/Coffres": [F, DARK], "Agahnim's Tower/Front": [F], "Agahnim's Tower/Back": ["[lamp]+at_smallkey"],
+      "Eastern Palace/Dungeon": [F, F, "[lamp]+ep_bigkey", F, DARK, "bow,[lamp]+ep_bigkey|bow,[firerod],item_placement_advanced+ep_bigkey"],
+      "Desert Palace/Dungeon": ["+dp_smallkey", "+dp_bigkey", "[boots]", F, "+dp_smallkey",
+        "lift1,firesource,[boots],sword+dp_bigkey|lift1,firesource,[boots],hammer+dp_bigkey|lift1,firesource,[boots],firerod+dp_bigkey|lift1,firesource,[boots],icerod+dp_bigkey|lift1,firesource,[boots],bow+dp_bigkey|lift1,firesource,[boots],somaria+dp_bigkey"],
+      "Tower of Hera/Dungeon": [F, "[firesource]", F, "+toh_bigkey", "+toh_bigkey", "sword,[firesource]+toh_bigkey|hammer,[firesource]+toh_bigkey"],
+      "Tower of Hera/Lower": [F, "[firesource]+toh_smallkey", F],
+      "Tower of Hera/Upper": ["+toh_bigkey", "+toh_bigkey", "sword+toh_bigkey|hammer+toh_bigkey"],
+      "Palace of Darkness/Dungeon": ["+pod_smallkey", "+pod_smallkey", "+pod_smallkey", "[bow]+pod_smallkey",
+        "[lamp]+pod_smallkey:4", "[lamp]+pod_smallkey:4", "[lamp]+pod_bigkey,pod_smallkey:6", "+pod_smallkey:4", "+pod_smallkey:4", F,
+        "+pod_smallkey", "[lamp]+pod_smallkey:4", "[lamp]+pod_smallkey:4", "bow,hammer,[lamp]+pod_bigkey,pod_smallkey"],
+      "Swamp Palace/Dungeon": [F, "+sp_smallkey", "[hammer]+sp_smallkey,sp_bigkey", "[hammer]+sp_smallkey", "[hammer]+sp_smallkey",
+        "[hammer]+sp_smallkey", "hammer,hookshot+sp_smallkey", "hammer,hookshot+sp_smallkey", "hammer,hookshot+sp_smallkey", ARRGUS],
+      "Swamp Palace/Entrance": [F], "Swamp Palace/Bomb Wall": ["+sp_smallkey"],
+      "Skull Woods/Dungeon": [...rep(F, 4), "+sw_bigkey", F, "firerod", "firerod,$canRemoveCurtains"],
+      "Skull Woods/Front": [...rep(F, 4), "+sw_bigkey", F], "Skull Woods/Back": ["firerod", "firerod,$canRemoveCurtains"],
+      "Thieves Town/Dungeon": [...rep(F, 4), "+tt_bigkey", "+tt_bigkey", "[hammer]+tt_bigkey,tt_smallkey",
+        "sword+tt_bigkey|hammer+tt_bigkey|somaria+tt_bigkey|byrna+tt_bigkey"],
+      "Ice Palace/Dungeon": [F, "hammer+ip_bigkey", "firerod|bombos,$canUseMedallions", "[hookshot]", "[hammer],[hookshot]", F,
+        "[hammer],[hookshot]", "hammer,firerod|hammer,bombos,$canUseMedallions"],
+      "Misery Mire/Dungeon": [F, F, "[firesource]", "+mm_smallkey", "+mm_smallkey", "+mm_bigkey", "[firesource]+mm_smallkey",
+        "somaria,[lamp]+mm_bigkey"],
+      "Turtle Rock/Dungeon": [F, "+tr_smallkey", "firerod", "firerod", "+tr_smallkey:2",
+        ...rep(EYE.split("|").map(a => a + "+tr_bigkey,tr_smallkey:3").join("|"), 4),
+        "+tr_bigkey,tr_smallkey:2", "+tr_bigkey,tr_smallkey:2", "firerod,icerod,[lamp]+tr_bigkey,tr_smallkey:3"],
+      "Ganon's Tower/Dungeon": ["[boots]", "[hookshot]", ...rep(LEFT, 4), ...rep("[hammer],[hookshot]", 4), LEFT, F, F, "[somaria]",
+        ...rep("[somaria],[firerod]", 4), MID, MID.split("|").map(a => a + "+gt_bigkey").join("|"), MID, MID, MID],
+      "Ganon's Tower/Tower": [...rep(TOWER + "+gt_bigkey,gt_smallkey", 3), "[bow],firesource,[hookshot]+gt_bigkey,gt_smallkey"],
+    };
+    C["Thieves Town/Front"] = rep(F, 4);
+    C["Thieves Town/Back"] = C["Thieves Town/Dungeon"].slice(4);
+    // en keysanity ces deux sections ne contiennent qu'une partie des coffres
+    const KS = { "Hyrule Castle & Sanctuary/Escape": C["Hyrule Castle & Sanctuary/Escape"].slice(0, 4),
+      "Swamp Palace/Dungeon": C["Swamp Palace/Dungeon"].slice(2) };
+    for (const [mode, map] of Object.entries(MAPDATA)) {
+      const keys = mode.includes("keysanity");
+      for (const [name, node] of Object.entries(map)) for (const s of node.sections) {
+        const list = (keys && KS[`${name}/${s.name}`]) || C[`${name}/${s.name}`];
+        if (!list || list.length !== s.count) continue;
+        s.chests = list.map(rule => rule.split("|").map(alt => {
+          const [base, extra] = alt.split("+");
+          return [base, keys ? extra : ""].filter(Boolean).join(",");
+        }));
+      }
+    }
+  }
+
   // ----- Codes de la logique -> état du tracker -----
   const SAME = ["hookshot", "mushroom", "powder", "shovel", "lamp", "hammer", "flute", "net", "book", "mirror", "somaria", "byrna", "cape",
     "firerod", "icerod", "bombos", "ether", "quake", "boots", "flippers", "bottle", "pearl"];
@@ -21,7 +118,11 @@
     code = ALIAS[code] || code;
     if (SAME.includes(code)) return get(code);
     const key = code.match(/^(\w+)_(bigkey|smallkey)$/);
-    if (key) return get((key[2] === "bigkey" ? "bk_" : "sk_") + DUNGEON[key[1]]);
+    if (key) {
+      const d = DUNGEON[key[1]];
+      // la logique ne compte que les clés de coffres : on retire celles des pots / ennemis
+      return key[2] === "bigkey" ? get("bk_" + d) : Math.max(0, get("sk_" + d) - (state["drop_" + d] || 0));
+    }
     switch (code) {
       case "bow": return get("bow") >= 1 ? 1 : 0;
       case "silvers": return get("bow") >= 3 ? 1 : 0;
@@ -39,7 +140,7 @@
       case "mm_medallion": return medallion("MM");
       case "tr_medallion": return medallion("TR");
       case "item_placement_advanced": return prefs.logic === "advanced" ? 1 : 0;
-      case "aga1": return hostedDone("aga1") ? 1 : 0;
+      case "aga1": return get("aga") ? 1 : 0;
       default: return 0;
     }
   }
@@ -85,13 +186,27 @@
   const nameOf = new Map();
   Object.values(MAPDATA).forEach(m => Object.entries(m).forEach(([k, n]) => nameOf.set(n, k)));
   function sectionLevel(n, s) { return Math.min(locationLevel(nameOf.get(n)), rules(s.rules)); }
-  const left = (n, s) => Math.max(0, s.count - (done()[sectionKey(n, s)] || 0));
+  const left = (n, s) => s.hosted === "aga1" ? (get("aga") ? 0 : 1) : Math.max(0, s.count - (done()[sectionKey(n, s)] || 0));
+  // la ligne « Agahnim » de la carte et la case du tracker vont ensemble
+  const syncAga = (s, v) => { if (s.hosted === "aga1") { state.aga = v ? 1 : 0; CELLS.aga?.update(); } };
 
+  // pour un donjon : combien de coffres restants sont faisables (ok) ou au moins atteignables (maybe)
+  function chestState(n, s) {
+    const rest = left(n, s), taken = s.count - rest, top = locationLevel(nameOf.get(n));
+    const levels = s.chests.map(list => Math.min(top, rules(list)));
+    const stillOpen = min => Math.max(0, Math.min(rest, levels.filter(l => l >= min).length - taken));
+    return { rest, ok: stillOpen(FULL), maybe: stillOpen(BREAK), look: levels.includes(INSPECT) };
+  }
+  function shownLevel(n, s) {
+    if (!s.chests) return sectionLevel(n, s);
+    const c = chestState(n, s);
+    return c.ok === c.rest ? FULL : c.maybe ? BREAK : c.look ? INSPECT : NONE;
+  }
   // couleur d'un point : gris = vidé, vert = tout faisable, orange = une partie ou hors logique, bleu = visible, rouge = rien
   const COLORS = { done: "#555b", full: "#2ecc40", some: "#f5b301", look: "#2f8cff", none: "#e03131" };
   const LEVEL_COLOR = [COLORS.none, COLORS.look, COLORS.some, COLORS.full];
   function pointColor(n) {
-    const open = n.sections.filter(s => left(n, s) > 0).map(s => sectionLevel(n, s));
+    const open = n.sections.filter(s => left(n, s) > 0).map(s => shownLevel(n, s));
     if (!open.length) return COLORS.done;
     const min = Math.min(...open), max = Math.max(...open);
     if (min === max) return LEVEL_COLOR[min];
@@ -105,7 +220,7 @@
     const seen = new Set();
     Object.values(nodes()).forEach(n => n.sections.forEach(s => {
       const key = sectionKey(n, s);
-      let flags = CHECKS[key.toLowerCase()], taken;
+      let flags = s.flags || CHECKS[key.toLowerCase()], taken;
       if (flags) taken = flags.filter(([a, m]) => mem[a] & m).length;
       else if (s.hosted === "aga1") taken = mem[0x3C5] >= 3 ? 1 : 0;
       else if (MAPBOSSES[s.hosted]) taken = mem[MAPBOSSES[s.hosted][0]] & MAPBOSSES[s.hosted][1] ? 1 : 0;
@@ -176,7 +291,7 @@
       el.addEventListener("contextmenu", e => {   // clic droit : tout vider / tout remettre
         e.preventDefault();
         const empty = n.sections.every(s => !left(n, s));
-        n.sections.forEach(s => { done()[sectionKey(n, s)] = empty ? 0 : s.count; });
+        n.sections.forEach(s => { done()[sectionKey(n, s)] = empty ? 0 : s.count; syncAga(s, !empty); });
         save(); refresh();
       });
       view.querySelector(`.worldmap[data-map="${m}"]`).appendChild(el);
@@ -187,8 +302,9 @@
     if (!open) { pop.style.display = "none"; return; }
     const { n, el } = open;
     pop.innerHTML = `<h5>${n.name}<span data-close>✕</span></h5>` + n.sections.map((s, i) => {
-      const rest = left(n, s), color = rest ? LEVEL_COLOR[sectionLevel(n, s)] : "#888";
-      return `<div class="sec" data-i="${i}" style="color:${color}"><span>${s.name}</span><b>${s.hosted ? (rest ? "à battre" : "✔") : `${rest}/${s.count}`}</b></div>`;
+      const rest = left(n, s), color = rest ? LEVEL_COLOR[shownLevel(n, s)] : "#888";
+      const amount = s.chests && rest ? `${chestState(n, s).ok} faisables / ${rest}` : `${rest}/${s.count}`;
+      return `<div class="sec" data-i="${i}" style="color:${color}"><span>${s.name}</span><b>${s.hosted ? (rest ? "à battre" : "✔") : amount}</b></div>`;
     }).join("") + `<div class="note">clic : prendre · clic droit : remettre</div>`;
     pop.style.display = "block";
     const r = el.getBoundingClientRect();
@@ -205,7 +321,7 @@
     Object.values(nodes()).forEach(n => n.sections.forEach(s => {
       if (s.hosted) return;
       rest += left(n, s);
-      if (sectionLevel(n, s) === FULL) now += left(n, s);
+      now += s.chests ? chestState(n, s).ok : sectionLevel(n, s) === FULL ? left(n, s) : 0;
     }));
     view.querySelector("#mapcount").textContent = `${now} faisables / ${rest} restants`;
     drawPop();
@@ -215,8 +331,9 @@
     if (e.target.closest("[data-close]")) { open = null; drawPop(); return; }
     if (!row || !open) return;
     const s = open.n.sections[+row.dataset.i], key = sectionKey(open.n, s);
-    const taken = done()[key] || 0;
+    const taken = s.count - left(open.n, s);
     done()[key] = Math.max(0, Math.min(s.count, taken + dir));
+    syncAga(s, done()[key]);
     save(); refresh();
   }
   pop.addEventListener("click", e => { e.stopPropagation(); pick(e, 1); });
@@ -300,6 +417,8 @@
     refresh();
     if (section.style.display !== "none") section.scrollIntoView({ behavior: "smooth", block: "nearest" });
   });
+  // ancienne sauvegarde : Agahnim déjà coché sur la carte
+  if (state.aga === undefined && hostedDone("aga1")) { state.aga = 1; CELLS.aga?.update(); save(); }
   build();
   showControls();
   fitToWindow();

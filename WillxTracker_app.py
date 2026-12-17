@@ -14,6 +14,7 @@ import webview
 
 import autotrack_bridge as bridge
 import longshot_setup
+import updater
 
 PORT = 8765
 
@@ -38,7 +39,7 @@ def main() -> int:
     threading.Thread(target=target, daemon=True).start()
 
     window = webview.create_window("WillxTracker", f"http://127.0.0.1:{PORT}/",
-                                   width=540, height=920, min_size=(420, 500), background_color="#111111")
+                                   width=540, height=920, min_size=(220, 300), background_color="#111111")
 
     def pick_folder():
         chosen = window.create_file_dialog(webview.FOLDER_DIALOG)
@@ -47,7 +48,24 @@ def main() -> int:
     longshot_setup.PICK_FOLDER = pick_folder
     data = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "WillxTracker")
     os.makedirs(data, exist_ok=True)
+    exe = updater.installed_exe()
+    ready = threading.Event()
+
+    def look_for_update():
+        try:
+            tag = updater.download(exe)
+            if tag:
+                ready.set()
+                window.set_title(f"WillxTracker – mise à jour {tag} installée à la fermeture")
+        except Exception:
+            pass   # pas d'internet, GitHub injoignable... : on réessaiera au prochain lancement
+
+    if exe:
+        updater.cleanup(exe)
+        window.events.shown += lambda: threading.Thread(target=look_for_update, daemon=True).start()
     webview.start(private_mode=False, storage_path=data)   # bloque jusqu'à la fermeture de la fenêtre
+    if ready.is_set():
+        updater.apply(exe)   # en dernier : plus rien n'est lu dans l'ancien exe après ça
     return 0
 
 

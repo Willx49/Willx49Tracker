@@ -28,6 +28,12 @@ L'exécutable est créé dans `dist\`.
 - **BizHawk** : scripts dans `lua/`.
 - **Dolphin / Longshot** : par le pont local `autotrack_bridge.py`.
 
+## Mises à jour
+
+Au démarrage, l'application regarde la dernière release de ce dépôt. S'il y en a une plus récente, elle la télécharge, vérifie son empreinte SHA-256 et l'installe à la fermeture. Tes données (%APPDATA%\WillxTracker) sont conservées.
+
+Pour publier une version : augmenter `VERSION` dans `updater.py`, construire l'exe, puis créer une release `vX.Y.Z` avec le fichier `WillxTracker.exe`.
+
 ## Droits
 
 Projet personnel, non affilié à Nintendo ni aux auteurs des randomizers. Les jeux, leurs noms et leurs images
