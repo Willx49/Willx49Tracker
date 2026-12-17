@@ -111,20 +111,73 @@
   }
 
   // ---------- OoT Randomizer Remake : pas d'objets « progressifs », chaque niveau a son nom ----------
-  function remakeItems(c) {
+  // Objets donnés d'office au début de la partie (chant de Impa, lettre de Zelda, récompense de la poche de
+  // Link, donjons déjà terminés) : Archipelago ne les envoie pas, mais le seed dit ce qu'ils contiennent.
+  // `settings` et `ap` : slot_data.settings et slot_data.apootrr.
+  const REMAKE_START = {
+    Item_ZeldaLetter: ["zelda_letter", 2], Item_FairyBless_MP: ["spin"], Item_FairyBless_MPDouble: ["spin"],
+    Item_Melody_ZeldaLullaby: ["lullaby"], Item_Melody_EponaSong: ["epona"],
+    Item_Melody_SariaSong: ["saria"], Item_Melody_SunSong: ["sun"], Item_Melody_TimeSong: ["time"],
+    Item_Melody_StormSong: ["storms"], Item_Melody_ForestMinuet: ["minuet"], Item_Melody_FireBolero: ["bolero"],
+    Item_Melody_WaterSerenade: ["serenade"], Item_Melody_SpiritRequiem: ["requiem"],
+    Item_Melody_ShadowNocturne: ["nocturne"], Item_Melody_LightPrelude: ["prelude"],
+    Item_Stone_Forest: ["kokiri"], Item_Stone_Fire: ["goron"], Item_Stone_Water: ["zora"],
+    Item_Medal_Forest: ["forest_m"], Item_Medal_Fire: ["fire_m"], Item_Medal_Water: ["water_m"],
+    Item_Medal_Spirit: ["spirit_m"], Item_Medal_Shadow: ["shadow_m"], Item_Medal_Light: ["light_m"],
+  };
+  const REMAKE_BOSSES = ["Queen Gohma", "King Dodongo", "Barinade", "Phantom Ganon", "Volvagia", "Morpha", "Bongo Bongo", "Twinrova"];
+  function remakeStart(settings, ap) {
+    const out = {};
+    if (!settings || !ap) return out;
+    const names = [];
+    if (settings.open_door_of_time || settings.skip_child_zelda) names.push("HC Zeldas Letter", "Song from Impa");
+    if (settings.skip_cutscenes === "safe" || (settings.shuffle_rewards && settings.shuffle_rewards !== "vanilla")) names.push("Links Pocket");
+    REMAKE_BOSSES.forEach((boss, i) => { if ((Number(settings.precompleted_mask) || 0) >> i & 1) names.push(boss); });
+    for (const n of names) {
+      const entry = ap.placements?.[n];
+      const actor = ap.fixed?.[n] || (entry && entry.slot === undefined ? entry.item : null);
+      const cell = REMAKE_START[actor];
+      if (cell) out[cell[0]] = Math.max(out[cell[0]] || 0, cell[1] || 1);
+    }
+    return out;
+  }
+
+  // `settings` : les réglages du seed (slot_data.settings), ou null s'ils ne sont pas connus
+  function remakeItems(c, settings, ap) {
     const out = ootItems(c, true);
-    const level = (id, ...names) => put_(out, id, highest(c, names.map((n, i) => [n, i + 1])));
-    level("hookshot", "Hookshot", "Longshot");
-    level("strength", "Goron Bracelet", "Silver Gauntlets", "Golden Gauntlets");
-    level("scale", "Silver Scale", "Golden Scale");
-    level("bombbag", "Bomb Bag", "Big Bomb Bag", "Biggest Bomb Bag");
-    level("bow", "Fairy Bow", "Big Quiver", "Biggest Quiver");
-    level("slingshot", "Fairy Slingshot", "Big Bullet Bag", "Biggest Bullet Bag");
-    level("dmagic", "Magic Meter", "Double Magic");
-    level("ocarina", "Fairy Ocarina", "Ocarina of Time");
-    level("wallet", "Adult's Wallet", "Giant's Wallet");
-    level("sticks", "Deku Sticks", "Deku Stick Capacity (20)", "Deku Stick Capacity (30)");
-    level("nuts", "Deku Nuts", "Deku Nut Capacity (30)", "Deku Nut Capacity (40)");
+    for (const [id, v] of Object.entries(remakeStart(settings, ap))) put_(out, id, v);
+    // Les objets en chaîne sont « progressifs » dans le jeu : n'importe quel objet de la chaîne donne l'échelon
+    // suivant (le premier « Giant's Wallet » reçu donne la bourse de 500, pas celle de 1000). On compte donc les
+    // exemplaires reçus, pas le nom. On efface d'abord ce que ootItems a mis (ses règles sont celles de l'OOTR).
+    const chain = (id, ...names) => { delete out[id]; put_(out, id, sum(c, ...names)); };
+    chain("hookshot", "Hookshot", "Longshot");
+    chain("strength", "Goron Bracelet", "Silver Gauntlets", "Golden Gauntlets");
+    chain("scale", "Silver Scale", "Golden Scale");
+    chain("bombbag", "Bomb Bag", "Big Bomb Bag", "Biggest Bomb Bag");
+    chain("bow", "Fairy Bow", "Big Quiver", "Biggest Quiver");
+    chain("slingshot", "Fairy Slingshot", "Big Bullet Bag", "Biggest Bullet Bag");
+    chain("wallet", "Adult's Wallet", "Giant's Wallet");
+    delete out.dmagic;   // un seul Magic Meter = magie simple ; la double magie demande le 2e échelon
+    if (sum(c, "Magic Meter", "Double Magic") >= 2) out.dmagic = 1;
+    delete out.ocarina;
+    put_(out, "ocarina", highest(c, [["Fairy Ocarina", 1], ["Ocarina of Time", 2]]));
+    // bâtons et noix : le petit sac vient avec les consommables de départ (ou un 1er ramassage), puis chaque
+    // capacité reçue monte d'un cran
+    const bag = (id, bundle, ...caps) => {
+      delete out[id];
+      const start = !settings || settings.start_with_consumables !== false;
+      const level = Math.min(3, (start || has(c, bundle) ? 1 : 0) + sum(c, ...caps));
+      put_(out, id, level);
+    };
+    bag("sticks", "Deku Sticks", "Deku Stick Capacity (20)", "Deku Stick Capacity (30)");
+    bag("nuts", "Deku Nuts", "Deku Nut Capacity (30)", "Deku Nut Capacity (40)");
+    // l'épée de Maître n'est pas un objet d'Archipelago : donnée d'office si on commence adulte
+    if (settings && settings.starting_age === "adult") out.master = 1;
+    // Spin Attack : absent de l'apworld installé ici, donc le nom exact n'est pas connu ; on accepte tout objet
+    // reçu dont le nom contient « spin » (ex. « Gift of Improved Spin »)
+    if ([...c.keys()].some(k => k.includes("spin"))) out.spin = 1;
+    // d'après le jeu, « Item_FairyBless_MP » (le Magic Meter, 1er échelon de la magie) est le Spin Attack amélioré
+    if (sum(c, "Magic Meter", "Double Magic")) out.spin = 1;
     put_(out, "bottle", sum(c, "Empty Bottle", "Bottle with Milk"));
     for (const [n, id] of [["Biggoron's Sword", "biggoron"], ["Kokiri Emerald", "kokiri"], ["Goron Ruby", "goron"], ["Zora Sapphire", "zora"]])
       if (has(c, n)) out[id] = 1;
@@ -317,7 +370,22 @@
         (game === "Ship of Harkinian" ? sohChecks(list) : list.map(l => l.name)).forEach(n => { done[n] = 1; });
         save();
       } }),
-    ootrr: () => ({ games: null, like: /ocarina|oot/i, items: c => setCells(remakeItems(c)), checks: () => {} }),
+    ootrr: () => ({ games: null, like: /ocarina|oot/i, slotData: true,
+      rewardKey: (team, slot) => `ootrr_rewards_${team}_${slot}`,
+      rewards: owned => setCells(Object.fromEntries(Object.entries({
+        Item_Stone_Forest: "kokiri", Item_Stone_Fire: "goron", Item_Stone_Water: "zora", Item_Medal_Forest: "forest_m",
+        Item_Medal_Fire: "fire_m", Item_Medal_Water: "water_m", Item_Medal_Spirit: "spirit_m", Item_Medal_Shadow: "shadow_m",
+        Item_Medal_Light: "light_m" }).filter(([actor]) => owned[actor]).map(([, id]) => [id, 1]))),
+      items: c => {
+        const v = remakeItems(c, slotSettings, slotAp);
+        // les objets en chaîne viennent du compte exact des objets reçus : on corrige aussi vers le bas
+        // (une ancienne version avait coché la bourse de 1000 à tort)
+        for (const id of ["hookshot", "strength", "scale", "bombbag", "bow", "slingshot", "wallet", "dmagic"]) {
+          const cell = CELLS[id], want = Math.min(v[id] || 0, cell ? cell.max : 0);
+          if (cell && (state[id] || 0) > want) { state[id] = want; cell.update(); }
+        }
+        setCells(v);
+      }, checks: () => {} }),
     alttpr: () => ({ games: ["A Link to the Past"], items: c => setCells(lttpItems(c)),
       checks: list => {
         const seen = new Set(list.map(l => l.name)), done = (state.map_done ||= {});
@@ -424,7 +492,7 @@
   try { prefs = { ...prefs, ...JSON.parse(localStorage.getItem(PREF)) }; } catch {}
   const keep = () => localStorage.setItem(PREF, JSON.stringify(prefs));
   let password = "";   // jamais enregistré
-  let game = "", itemName = null, locName = null, received = [], checked = new Set(), last = "";
+  let game = "", itemName = null, locName = null, received = [], checked = new Set(), last = "", slotSettings = null, slotAp = null, team = 0, slot = 0;
 
   // applique tout ce qu'on a reçu dès que les noms sont connus
   function apply(force) {
@@ -518,12 +586,15 @@
     if (p.cmd === "RoomInfo") {
       itemName = locName = null; received = []; checked = new Set(); last = "";
       send({ cmd: "Connect", game: "", name: prefs.name, password, uuid: `willxtracker-${page}`,
-        version: { major: 0, minor: 6, build: 0, class: "Version" }, items_handling: 7, tags: ["Tracker"], slot_data: false });
+        version: { major: 0, minor: 6, build: 0, class: "Version" }, items_handling: 7, tags: ["Tracker"], slot_data: !!adapter.slotData });
     } else if (p.cmd === "ConnectionRefused") {
       const why = (p.errors || []).join(", ");
       refuse(/Password/.test(why) ? "Mot de passe incorrect." : /Slot/.test(why) ? "Nom de joueur inconnu dans cette partie." : "Connexion refusée : " + why);
     } else if (p.cmd === "Connected") {
       game = p.slot_info?.[p.slot]?.game || "";
+      slotSettings = p.slot_data?.settings || null;
+      slotAp = p.slot_data?.apootrr || null;
+      team = p.team ?? 0; slot = p.slot;
       if (adapter.games ? !adapter.games.includes(game) : !adapter.like.test(game))
         return refuse(`Ce joueur joue à « ${game} », pas au jeu de ce tracker.`);
       (p.checked_locations || []).forEach(id => checked.add(id));
@@ -537,6 +608,16 @@
         : "Connecté. Les objets et les checks se cochent tout seuls.");
       panel.style.display = "none";
       apply();
+      // OOTRR : les pierres et médaillons ne sont pas des objets d'Archipelago ; le client du jeu les publie
+      // dans le stockage de la salle (clé ootrr_rewards_<équipe>_<slot>), départ compris
+      if (adapter.rewardKey) {
+        const key = adapter.rewardKey(team, slot);
+        send({ cmd: "Get", keys: [key] });
+        send({ cmd: "SetNotify", keys: [key] });
+      }
+    } else if ((p.cmd === "Retrieved" || p.cmd === "SetReply") && adapter.rewards) {
+      const value = p.cmd === "Retrieved" ? Object.values(p.keys || {})[0] : p.value;
+      if (value && typeof value === "object") adapter.rewards(value);
     } else if (p.cmd === "ReceivedItems") {
       if (p.index === 0) received = [];
       else if (p.index !== received.length) return send({ cmd: "Sync" });
