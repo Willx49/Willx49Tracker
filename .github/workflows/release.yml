@@ -1,0 +1,68 @@
+# Publier une version : augmenter VERSION dans updater.py, commit, puis envoyer le tag « vX.Y.Z ».
+# GitHub construit WillxTracker.exe et publie la release avec le fichier attaché.
+# Une modification de ce fichier sur main fait un essai : construction et comparaison, sans release.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+    branches: [main]
+    paths: ['.github/workflows/release.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  exe:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Installer les outils (mêmes versions que sur le PC)
+        run: pip install pyinstaller==6.22.3 pyinstaller-hooks-contrib==2026.11 pywebview==6.2.1 pythonnet==3.2.1 clr_loader==0.3.1 bottle==0.13.5 proxy_tools==0.1.0 zstandard==0.26.0
+
+      - name: Vérifier que le tag correspond à VERSION
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          $version = python -c "import updater; print(updater.VERSION)"
+          if ("v$version" -ne "${{ github.ref_name }}") { throw "Le tag ${{ github.ref_name }} ne correspond pas à VERSION $version" }
+
+      - name: Construire l'exe
+        shell: pwsh
+        run: |
+          $adds = Get-ChildItem *.html, *.js | ForEach-Object { "--add-data"; "$($_.Name);." }
+          pyinstaller --noconfirm --onefile --windowed --name WillxTracker --icon WillxTracker.ico --add-data "items;items" --add-data "launcher_bg.png;." @adds WillxTracker_app.py
+          if ($LASTEXITCODE) { throw "PyInstaller a échoué" }
+
+      - name: Comparer avec la dernière release (ne rien perdre)
+        shell: pwsh
+        run: |
+          gh release download --pattern WillxTracker.exe --dir previous
+          if ($LASTEXITCODE) { throw "Impossible de télécharger la release précédente" }
+          # seulement les fichiers du tracker : pages, scripts, images, modules (pas les DLL de Windows)
+          function Get-Names($exe) {
+            python -m PyInstaller.utils.cliutils.archive_viewer -r -b -l $exe |
+              ForEach-Object { $_.Trim() -replace '\\\\', '\' } |
+              Where-Object { $_ -match '^items\\|\.(html|js|png|jpg|gif|svg|webp)$' }
+          }
+          $old = @(Get-Names previous\WillxTracker.exe)
+          $new = @(Get-Names dist\WillxTracker.exe)
+          $lost = @($old | Where-Object { $new -notcontains $_ })
+          "avant $($old.Count), après $($new.Count), perdus $($lost.Count)"
+          if (-not $old.Count) { throw "Liste vide : comparaison impossible" }
+          if ($lost.Count) { $lost; throw "Des fichiers ont disparu : release annulée" }
+
+      - name: Publier la release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          gh release create "${{ github.ref_name }}" dist\WillxTracker.exe --title "WillxTracker $("${{ github.ref_name }}".TrimStart('v'))" --generate-notes --verify-tag
+          if ($LASTEXITCODE) { throw "La release n'a pas été créée" }

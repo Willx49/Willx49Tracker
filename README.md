@@ -32,7 +32,7 @@ L'exécutable est créé dans `dist\`.
 
 Au démarrage, l'application regarde la dernière release de ce dépôt. S'il y en a une plus récente, elle la télécharge, vérifie son empreinte SHA-256 et l'installe à la fermeture. Tes données (%APPDATA%\WillxTracker) sont conservées.
 
-Pour publier une version : augmenter `VERSION` dans `updater.py`, construire l'exe, puis créer une release `vX.Y.Z` avec le fichier `WillxTracker.exe`.
+Pour publier une version : augmenter `VERSION` dans `updater.py`, faire le commit, puis envoyer le tag `vX.Y.Z`. GitHub Actions construit l'exe et publie la release.
 
 ## Droits
 
