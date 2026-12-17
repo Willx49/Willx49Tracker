@@ -530,6 +530,24 @@ function applyGomode(choice) {
   CELLS.gomode.def.images = [goChoice === "custom" ? goCustom() : goChoice];
   CELLS.gomode.update();
 }
+// ---------- Images des 6 premiers chants (notes = ancien affichage, ou personnages) ----------
+const SONG_PREF = "willxtracker.ootr.songimg";
+const SONG_NOTES = {}, SONG_CHARS = {};
+["lullaby", "epona", "saria", "sun", "time", "storms"].forEach(id => {
+  const d = SONGS.find(x => x.id === id);
+  SONG_NOTES[id] = d.images[0]; SONG_CHARS[id] = `song_chr_${id}.png`;
+});
+let songChoice = localStorage.getItem(SONG_PREF) === "chars" ? "chars" : "notes";
+function applySongImg(choice) {
+  songChoice = choice === "chars" ? "chars" : "notes";
+  localStorage.setItem(SONG_PREF, songChoice);
+  const src = songChoice === "chars" ? SONG_CHARS : SONG_NOTES;
+  for (const id in src) { const c = CELLS[id]; if (c) { c.def.images = [src[id]]; c.update(); } }
+}
+function songimgHtml() {
+  const b = (v, n, id) => `<button data-song="${v}" class="${v === songChoice ? "sel" : ""}"><img src="${IMG((v === "chars" ? SONG_CHARS : SONG_NOTES)[id])}" alt="">${n}</button>`;
+  return `<h4 class="sep">Images des chants (6 premiers)</h4><div class="tabs gomodes">${b("notes", "Notes", "lullaby")}${b("chars", "Personnages", "lullaby")}</div>`;
+}
 function gomodeHtml() {
   const list = [...GOMODES, ...(goCustom() ? [["Mon image", "custom"]] : [])];
   return `<h4 class="sep">Go Mode</h4><div class="tabs gomodes">${list.map(([n, f]) =>
@@ -558,6 +576,7 @@ function importGomode(file) {
   reader.readAsDataURL(file);
 }
 applyGomode(goChoice);
+applySongImg(songChoice);
 
 const panel = document.getElementById("themepanel");
 function renderPanel() {
@@ -578,6 +597,7 @@ function renderPanel() {
       <div class="note">Les changements s'appliquent tout de suite et sont enregistrés automatiquement.</div>
     </div>
     ${gomodeHtml()}
+    ${songimgHtml()}
     <div class="row"><button class="act" data-close>Fermer</button></div>`;
 }
 function selectTheme(id) {
@@ -587,7 +607,8 @@ function selectTheme(id) {
 }
 panel.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
-  if (b.dataset.go) { applyGomode(b.dataset.go); renderPanel(); }
+  if (b.dataset.song) { applySongImg(b.dataset.song); renderPanel(); }
+  else if (b.dataset.go) { applyGomode(b.dataset.go); renderPanel(); }
   else if (b.dataset.t) selectTheme(b.dataset.t);
   else if (b.dataset.close !== undefined) panel.className = "";
   else if (b.dataset.copy && CUSTOM_IDS.includes(activeTheme)) {
