@@ -17,6 +17,33 @@ import longshot_setup
 import updater
 
 PORT = 8765
+WINDOW = None   # la fenêtre, pour l'API de taille (module-level : pywebview n'explore pas cet objet)
+
+
+class SizeApi:
+    """Appelée par la page (options_btn.js) : lit / règle la taille de la fenêtre et la verrouille."""
+
+    def get_size(self):
+        return [int(WINDOW.width), int(WINDOW.height)]
+
+    def set_size(self, w, h):
+        WINDOW.resize(max(220, int(w)), max(300, int(h)))
+        return True
+
+    def set_lock(self, locked):
+        """Verrouillé : le bord de la fenêtre ne peut plus être tiré (et plus de bouton agrandir)."""
+        try:
+            from System import Action
+            from System.Windows.Forms import FormBorderStyle
+            form = WINDOW.native
+
+            def apply():
+                form.FormBorderStyle = FormBorderStyle.FixedSingle if locked else FormBorderStyle.Sizable
+                form.MaximizeBox = not locked
+            form.Invoke(Action(apply))
+            return True
+        except Exception:
+            return False
 
 
 def main() -> int:
@@ -38,8 +65,9 @@ def main() -> int:
     target = bridge.demo_loop if a.demo else (lambda: bridge.pipe_loop(a.pipe, a.every))
     threading.Thread(target=target, daemon=True).start()
 
-    window = webview.create_window("WillxTracker", f"http://127.0.0.1:{PORT}/",
-                                   width=540, height=920, min_size=(220, 300), background_color="#111111")
+    global WINDOW
+    window = WINDOW = webview.create_window("WillxTracker", f"http://127.0.0.1:{PORT}/", js_api=SizeApi(),
+                                            width=540, height=920, min_size=(220, 300), background_color="#111111")
 
     def pick_folder():
         chosen = window.create_file_dialog(webview.FOLDER_DIALOG)
