@@ -147,9 +147,19 @@ _mem = None
 _next_search = 0.0
 
 
-def state() -> dict:
-    """Réponse de /tp. {"fresh": False, "why": dolphin | game | title | windows} tant que rien n'est lisible."""
+def state(source: str = "dolphin") -> dict:
+    """Réponse de /tp. {"fresh": False, "why": dolphin | wii | wifi | game | title | windows} tant que rien n'est lisible.
+
+    source : dolphin (émulateur), wii (console, câble USB Gecko) ou wifi (console, réseau)."""
     global _mem, _next_search
+    if source in ("wii", "wifi"):
+        if _mem is not None:   # on quitte Dolphin
+            _mem.close()
+            _mem = None
+        import tp_wii
+        return tp_wii.state(source, read_game)
+    import tp_wii
+    tp_wii.close()   # on quitte la console
     if os.name != "nt":
         return {"fresh": False, "why": "windows"}
     with _lock:

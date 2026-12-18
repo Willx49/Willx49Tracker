@@ -415,7 +415,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/map":
             self._send({"rules": RULES})
         elif path == "/tp":
-            self._send(tp_dolphin.state())
+            src = self.path.partition("src=")[2].split("&")[0]
+            self._send(tp_dolphin.state(src if src in ("wii", "wifi") else "dolphin"))
         elif path == "/ww":
             self._send(ww_dolphin.state())
         elif path == "/lasr":
