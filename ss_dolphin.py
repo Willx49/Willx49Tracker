@@ -206,9 +206,19 @@ _mem = None
 _next_search = 0.0
 
 
-def state() -> dict:
-    """Réponse de /ss. {"fresh": False, "why": dolphin | game | title | windows} tant que rien n'est lisible."""
+def state(source: str = "dolphin", ip: str = "") -> dict:
+    """Réponse de /ss. {"fresh": False, "why": dolphin | wifi | wifiip | game | title | windows} tant que rien n'est lisible.
+
+    source : dolphin (émulateur) ou wifi (console, jeu randomisé avec « Use Wii UDP Socket » : voir ss_wiiudp.py ;
+    ip = adresse de la Wii affichée par le jeu)."""
     global _mem, _next_search
+    import ss_wiiudp
+    if source == "wifi":
+        if _mem is not None:   # on quitte Dolphin
+            _mem.close()
+            _mem = None
+        return ss_wiiudp.state(ip, read_game)
+    ss_wiiudp.close()   # on quitte la console
     if os.name != "nt":
         return {"fresh": False, "why": "windows"}
     with _lock:

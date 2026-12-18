@@ -26,6 +26,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import las_save
 import longshot_setup
+import urllib.parse
+
 import ss_dolphin
 import tp_dolphin
 import ww_dolphin
@@ -422,7 +424,9 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/lasr":
             self._send(las_save.state())
         elif path == "/ss":
-            self._send(ss_dolphin.state())
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            src = (query.get("src") or [""])[0]
+            self._send(ss_dolphin.state("wifi" if src == "wifi" else "dolphin", (query.get("ip") or [""])[0]))
         elif path in LUA_GAMES:
             self._send(lua_state(*LUA_GAMES[path]))
         elif path == "/state":

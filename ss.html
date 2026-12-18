@@ -175,7 +175,7 @@
 <div id="app">
   <header>
     <span title="clic gauche +, clic droit −"><button id="home" title="Revenir au choix du jeu" onclick="location.href='index.html'">◀ Autre tracker</button> <b>WillxTracker</b> · SSR</span>
-    <span><button id="auto" title="Auto-tracking (Dolphin) : clic pour activer">Auto-tracking : OFF</button> <button id="togglemap" class="tgl" title="Afficher / masquer le Map-tracker (carte avec logique)">Map-tracker</button> <button id="toggledun" class="tgl" title="Afficher / masquer les donjons">Donjons</button> <button id="toggleset" class="tgl" title="Afficher / masquer les réglages de la seed">Réglages</button> <button id="togglehint" class="tgl" title="Afficher / masquer Hint (notes)">Hint</button> <button id="lock" title="Verrouiller / déverrouiller le déplacement des onglets">🔒</button> <button id="resetorder" title="Remettre les onglets dans l'ordre d'origine" style="display:none">Ordre initial</button> <button id="theme" title="Thèmes et couleurs">Thème</button> <button id="reset">Reset</button> <span id="objsize" title="Taille des cases d'objets">Objets <button data-obj="-5">−</button> <b></b> <button data-obj="5">+</button></span></span>
+    <span><button id="auto" title="Auto-tracking (Dolphin ou Wii) : clic pour activer">Auto-tracking : OFF</button> <select id="autosrc" title="Source : Dolphin (émulateur) ou Wii par Wi-Fi. Le Wi-Fi marche seulement avec un iso fait par le randomizer ARCHIPELAGO (option « Use Wii UDP Socket »), pas avec le randomizer régulier."><option value="dolphin">Dolphin</option><option value="wifi">Wii Wi-Fi (iso Archipelago)</option></select> <input id="autoip" placeholder="IP de la Wii" size="13" style="display:none" title="Adresse IP de la Wii, affichée à l'écran par le jeu"> <button id="togglemap" class="tgl" title="Afficher / masquer le Map-tracker (carte avec logique)">Map-tracker</button> <button id="toggledun" class="tgl" title="Afficher / masquer les donjons">Donjons</button> <button id="toggleset" class="tgl" title="Afficher / masquer les réglages de la seed">Réglages</button> <button id="togglehint" class="tgl" title="Afficher / masquer Hint (notes)">Hint</button> <button id="lock" title="Verrouiller / déverrouiller le déplacement des onglets">🔒</button> <button id="resetorder" title="Remettre les onglets dans l'ordre d'origine" style="display:none">Ordre initial</button> <button id="theme" title="Thèmes et couleurs">Thème</button> <button id="reset">Reset</button> <span id="objsize" title="Taille des cases d'objets">Objets <button data-obj="-5">−</button> <b></b> <button data-obj="5">+</button></span></span>
   </header>
   <div id="themepanel"></div>
   <section id="spawn"><div class="opts" id="g-spawn"></div></section>
@@ -1080,11 +1080,22 @@ document.getElementById("reset").addEventListener("click", () => {
 <script>
 // ---------- Auto-tracking : le pont lit la mémoire du jeu dans Dolphin (ss_dolphin.py) ----------
 (() => {
-  const PREF = "willxtracker.ss.auto", btn = document.getElementById("auto");
+  const PREF = "willxtracker.ss.auto", SRC_PREF = "willxtracker.ss.src", btn = document.getElementById("auto");
+  const sel = document.getElementById("autosrc");
   const WHY = {
-    dolphin: "lance Dolphin", game: "lance Skyward Sword (US 1.00) dans Dolphin",
+    dolphin: "lance Dolphin", game: "lance Skyward Sword (US 1.00)",
     title: "charge ta partie", windows: "Windows seulement",
+    wifi: "la Wii ne répond pas (iso fait avec Archipelago + « Use Wii UDP Socket », même réseau)", wifiip: "entre l'IP de la Wii (iso Archipelago)",
   };
+  const ipBox = document.getElementById("autoip");
+  let source = localStorage.getItem(SRC_PREF) === "wifi" ? "wifi" : "dolphin";
+  sel.value = source;
+  ipBox.value = localStorage.getItem("willxtracker.ss.ip") || "";
+  const showIp = () => { ipBox.style.display = source === "wifi" ? "" : "none"; };
+  showIp();
+  const restart = () => { if (on) { status("Auto-tracking : ON · connexion…", "wait"); tick(); } };
+  sel.addEventListener("change", () => { source = sel.value; localStorage.setItem(SRC_PREF, source); showIp(); restart(); });
+  ipBox.addEventListener("change", () => { localStorage.setItem("willxtracker.ss.ip", ipBox.value.trim()); restart(); });
   const checkIds = {};
   SSDATA.checks.forEach(c => checkIds[c.n] = c.id);
   let on = false, timer = null, busy = false;
@@ -1117,7 +1128,7 @@ document.getElementById("reset").addEventListener("click", () => {
     if (busy) return;
     busy = true;
     try {
-      const s = await (await fetch("/ss", { cache: "no-store" })).json();
+      const s = await (await fetch("/ss?src=" + source + "&ip=" + encodeURIComponent(ipBox.value.trim()), { cache: "no-store" })).json();
       if (!on) return;
       if (s.fresh) { apply(s); status("Auto-tracking : ON · jeu connecté", "ok"); }
       else status("Auto-tracking : ON · " + (WHY[s.why] || "en attente"), "wait");
