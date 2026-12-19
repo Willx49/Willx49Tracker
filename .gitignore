@@ -21,3 +21,6 @@ _tmpap/
 *.iso
 *.xci
 *.nsp
+
+# patcheur SSR + reseau : reste en local
+patcheur-ssr/
