@@ -19,20 +19,27 @@ import threading
 import time
 
 PORT = 43673
-CHUNK = 32
+CHUNK = 32          # protocole Archipelago : blocs de 32 octets
+NET_CHUNK = 480     # protocole « patch réseau » : jusqu'à 500 octets par réponse
 STATIC = ((0x805116F4, 0x1FF * 2),)   # table des objets du jeu : elle ne change jamais, on ne la lit qu'une fois
 
 
 class Link:
-    def __init__(self, ip: str):
+    def __init__(self, ip: str, proto: str = "net"):
         self.ip = ip
+        self.proto = proto          # "net" = patch réseau du randomizer régulier ; "ap" = iso Archipelago
+        self.seq = 0
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.settimeout(1.0)
         self.sock.connect((ip, PORT))
         host, port = self.sock.getsockname()
         self.cache: dict[tuple[int, int], bytes] = {}
         try:
-            self._ask(b"\x00" + socket.inet_aton(host) + struct.pack(">H", port), None, retries=1)
+            hello = socket.inet_aton(host) + struct.pack(">H", port)
+            if proto == "net":
+                self._net(0x00, hello, 1, retries=1)
+            else:
+                self._ask(b"\x00" + hello, None, retries=1)
         except OSError:
             self.close()
             raise
@@ -61,6 +68,35 @@ class Link:
             last = OSError("réponse inattendue")
         raise OSError(str(last))
 
+    def _net(self, kind: int, payload: bytes, expected: int, retries: int = 2) -> bytes:
+        """Protocole du patch réseau : seq(2) + type(1) + données ; réponse = seq(2) + données."""
+        last = TimeoutError("pas de réponse")
+        for attempt in range(retries + 1):
+            self.seq = (self.seq + 1) & 0xFFFF
+            msg = struct.pack(">HB", self.seq, kind) + payload
+            self.sock.settimeout(0.001)
+            try:
+                while self.sock.recv(2048):
+                    pass
+            except (socket.timeout, BlockingIOError, ConnectionError):
+                pass
+            self.sock.settimeout(1.0)
+            try:
+                self.sock.send(msg)
+                data = self.sock.recv(2048)
+            except (socket.timeout, ConnectionError) as e:
+                last = e
+                time.sleep(0.1 * (2 ** attempt))
+                continue
+            if len(data) >= 2 and struct.unpack(">H", data[:2])[0] == self.seq:
+                body = data[2:]
+                if len(body) == expected:
+                    return body
+                last = OSError("adresse refusée ou réponse inattendue")
+            else:
+                last = OSError("réponse d'une autre requête")
+        raise OSError(str(last))
+
     def read(self, address: int, size: int) -> bytes:
         for start, length in STATIC:
             if start <= address and address + size <= start + length:
@@ -71,6 +107,11 @@ class Link:
 
     def _raw(self, address: int, size: int) -> bytes:
         out = b""
+        if self.proto == "net":
+            while len(out) < size:
+                n = min(NET_CHUNK, size - len(out))
+                out += self._net(0x01, struct.pack(">IH", address + len(out), n), n)
+            return out
         while len(out) < size:
             n = min(CHUNK, size - len(out))
             cmd = struct.pack(">BII", 0x01, address + len(out), n)
@@ -79,7 +120,11 @@ class Link:
 
     def close(self):
         try:
-            self.sock.send(b"\x05")
+            if self.proto == "net":
+                self.seq = (self.seq + 1) & 0xFFFF
+                self.sock.send(struct.pack(">HB", self.seq, 0x05))
+            else:
+                self.sock.send(b"\x05")
         except OSError:
             pass
         self.sock.close()
@@ -115,14 +160,14 @@ def close() -> None:
         _link = None
 
 
-def state(ip: str, read_game) -> dict:
+def state(ip: str, read_game, proto: str = "net") -> dict:
     """Réponse de /ss pour la console en Wi-Fi. why : wifi (pas de réponse), wifiip (adresse manquante ou refusée), game, title."""
     global _link, _next_try
     ip = valid_ip(ip or "")
     if not ip:
         return {"fresh": False, "why": "wifiip"}
     with _lock:
-        if _link is not None and _link.ip != ip:
+        if _link is not None and (_link.ip != ip or _link.proto != proto):
             _link.close()
             _link = None
         if _link is None:
@@ -130,7 +175,7 @@ def state(ip: str, read_game) -> dict:
                 return {"fresh": False, "why": "wifi"}
             _next_try = time.time() + 3
             try:
-                _link = Link(ip)
+                _link = Link(ip, proto)
             except OSError:
                 _link = None
                 return {"fresh": False, "why": "wifi"}

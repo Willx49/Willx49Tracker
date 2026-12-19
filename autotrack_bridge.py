@@ -426,7 +426,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/ss":
             query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             src = (query.get("src") or [""])[0]
-            self._send(ss_dolphin.state("wifi" if src == "wifi" else "dolphin", (query.get("ip") or [""])[0]))
+            self._send(ss_dolphin.state(src if src in ("wifi", "wifiap") else "dolphin", (query.get("ip") or [""])[0]))
         elif path in LUA_GAMES:
             self._send(lua_state(*LUA_GAMES[path]))
         elif path == "/state":

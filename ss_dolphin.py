@@ -213,11 +213,12 @@ def state(source: str = "dolphin", ip: str = "") -> dict:
     ip = adresse de la Wii affichée par le jeu)."""
     global _mem, _next_search
     import ss_wiiudp
-    if source == "wifi":
+    if source in ("wifi", "wifiap"):
         if _mem is not None:   # on quitte Dolphin
             _mem.close()
             _mem = None
-        return ss_wiiudp.state(ip, read_game)
+        # wifi = jeu patché « réseau » ; wifiap = iso Archipelago (« Use Wii UDP Socket »)
+        return ss_wiiudp.state(ip, read_game, "net" if source == "wifi" else "ap")
     ss_wiiudp.close()   # on quitte la console
     if os.name != "nt":
         return {"fresh": False, "why": "windows"}
