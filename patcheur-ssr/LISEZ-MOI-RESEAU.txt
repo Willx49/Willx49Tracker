@@ -1,0 +1,15 @@
+SSR + serveur réseau (auto-tracking Wi-Fi sur Wii) — patcheur ssrando-reseau
+==========================================================================
+
+Basé sur le randomizer Skyward Sword (https://github.com/ssrando/ssrando, licence MIT, voir LICENSE.txt).
+Ajouts : serveur UDP en LECTURE SEULE dans le jeu (asm/custom-functions/src/rando/networking.rs,
+asm/patches/wii_network.asm), inspiré du code réseau du fork de YourAverageLink (MIT).
+Le jeu patché ouvre le port UDP 43673 et répond aux demandes de lecture mémoire de WillxTracker ; il ne peut rien écrire.
+
+Utilisation : lancer ssrando-reseau.exe, choisir TON iso Skyward Sword NTSC-U 1.00 propre (non fourni),
+régler la seed, générer. Sur la Wii (même réseau Wi-Fi/Ethernet que le PC), l'IP s'affiche en haut de l'écran du jeu ;
+la taper dans WillxTracker, page SSR, source « Wii Wi-Fi (patch réseau) », puis « ✔ Valider ».
+
+Les fichiers asm/patch_diffs et asm/custom_symbols.txt sont déjà compilés (devkitPPC + Rust nightly-2024-07-28) ;
+pour les refaire : asm/assemble.py (voir README du randomizer).
+Essayé dans Dolphin ; non encore éprouvé sur une vraie Wii.

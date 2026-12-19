@@ -1,5 +1,5 @@
 # Publier une version : augmenter VERSION dans updater.py, commit, puis envoyer le tag « vX.Y.Z ».
-# GitHub construit WillxTracker.exe et publie la release avec le fichier attaché.
+# GitHub construit WillxTracker.exe, le patcheur SSR réseau et le zip des Lua, et publie la release avec ces fichiers.
 # Une modification de ce fichier sur main fait un essai : construction et comparaison, sans release.
 name: Release
 
@@ -60,9 +60,21 @@ jobs:
           if (-not $old.Count) { throw "Liste vide : comparaison impossible" }
           if ($lost.Count) { $lost; throw "Des fichiers ont disparu : release annulée" }
 
+      - name: Construire le patcheur SSR + réseau (ssrando-reseau.exe)
+        shell: pwsh
+        run: |
+          pip install nlzss11 "PyYAML>=6,<7" "PySide6>=6.6.2" lark toml pyclip opencv-python "numpy>=2" "disc-riider-py==0.3.1" pyqtdarktheme-fork
+          Push-Location patcheur-ssr
+          pyinstaller --noconfirm --distpath ..\dist-patcheur --workpath ..\build-patcheur ssrando.spec
+          if ($LASTEXITCODE) { throw "PyInstaller (patcheur) a échoué" }
+          Pop-Location
+          Copy-Item patcheur-ssr\LISEZ-MOI-RESEAU.txt dist-patcheur\
+          Compress-Archive -Path lua\*.lua -DestinationPath dist\Lua-autotrackers.zip
+          Get-ChildItem dist, dist-patcheur | Select-Object Name, Length
+
       - name: Publier la release
         if: github.ref_type == 'tag'
         shell: pwsh
         run: |
-          gh release create "${{ github.ref_name }}" dist\WillxTracker.exe --title "WillxTracker $("${{ github.ref_name }}".TrimStart('v'))" --generate-notes --verify-tag
+          gh release create "${{ github.ref_name }}" dist\WillxTracker.exe dist\Lua-autotrackers.zip dist-patcheur\ssrando-reseau.exe dist-patcheur\LISEZ-MOI-RESEAU.txt --title "WillxTracker $("${{ github.ref_name }}".TrimStart('v'))" --generate-notes --verify-tag
           if ($LASTEXITCODE) { throw "La release n'a pas été créée" }
