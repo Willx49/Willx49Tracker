@@ -385,7 +385,22 @@
           if (cell && (state[id] || 0) > want) { state[id] = want; cell.update(); }
         }
         setCells(v);
-      }, checks: () => {} }),
+        window.OOTRRMap?.seed(slotSettings, slotData);   // réglages du seed pour la logique de la carte
+      },
+      // les checks faits (et ceux que l'intro donne d'office) se cochent sur la carte
+      checks: list => {
+        const M = window.OOTRRMap, D = typeof OOTRRDATA !== "undefined" ? OOTRRDATA : null;
+        if (!M || !D) return;
+        const out = [], s = slotSettings || {};
+        list.forEach(l => {
+          if (D.ap[l.id]) out.push(D.ap[l.id]);
+          const boss = D.apBoss[l.id];   // le coeur d'un boss : le boss est battu
+          if (boss && D.bossSection[boss]) out.push(D.bossSection[boss]);
+        });
+        if (s.open_door_of_time === true || s.skip_child_zelda === true) out.push(...Object.values(D.startSection));
+        if ((s.skip_cutscenes === "safe" || (s.shuffle_rewards && s.shuffle_rewards !== "vanilla")) && D.bossSection["Links Pocket"]) out.push(D.bossSection["Links Pocket"]);
+        M.markDone(out);
+      } }),
     alttpr: () => ({ games: ["A Link to the Past"], items: c => setCells(lttpItems(c)),
       checks: list => {
         const seen = new Set(list.map(l => l.name)), done = (state.map_done ||= {});
@@ -492,7 +507,7 @@
   try { prefs = { ...prefs, ...JSON.parse(localStorage.getItem(PREF)) }; } catch {}
   const keep = () => localStorage.setItem(PREF, JSON.stringify(prefs));
   let password = "";   // jamais enregistré
-  let game = "", itemName = null, locName = null, received = [], checked = new Set(), last = "", slotSettings = null, slotAp = null, team = 0, slot = 0;
+  let game = "", itemName = null, locName = null, received = [], checked = new Set(), last = "", slotSettings = null, slotAp = null, slotData = null, team = 0, slot = 0;
 
   // applique tout ce qu'on a reçu dès que les noms sont connus
   function apply(force) {
@@ -594,6 +609,7 @@
       game = p.slot_info?.[p.slot]?.game || "";
       slotSettings = p.slot_data?.settings || null;
       slotAp = p.slot_data?.apootrr || null;
+      slotData = p.slot_data || null;
       team = p.team ?? 0; slot = p.slot;
       if (adapter.games ? !adapter.games.includes(game) : !adapter.like.test(game))
         return refuse(`Ce joueur joue à « ${game} », pas au jeu de ce tracker.`);
@@ -642,6 +658,7 @@
   $("#apstop").addEventListener("click", stop);
   $("#apclose").addEventListener("click", () => { panel.style.display = "none"; });
 
+  window.apResync = () => { last = ""; apply(true); };   // bouton « Resynchroniser » de la carte OOTRR
   window.apFeed = packets => packets.forEach(handle);   // pour les essais
   status("Archipelago : OFF", "off");
   if (prefs.on && prefs.server && prefs.name) connect();

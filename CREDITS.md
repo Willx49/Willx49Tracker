@@ -30,6 +30,7 @@ WillxTracker réutilise le travail de plusieurs projets communautaires. Les text
 | PHR | Monde Archipelago Phantom Hourglass | à confirmer | à confirmer |
 | PHR | Logique des checks (règles du monde Archipelago, traduites en JavaScript) | auteurs du monde tloz_ph | à confirmer |
 | OOTRR | OoT Randomizer Remake / Longshot | ItZPomme | à confirmer |
+| OOTRR | Paquet PopTracker « OoTRR Map Tracker (maps) » : cartes, emplacements, logique (traduite en JavaScript) et tables Archipelago | à confirmer | à confirmer |
 
 ## Jeux et images
 
