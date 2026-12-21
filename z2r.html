@@ -617,7 +617,7 @@ $("dock").onchange = () => { S.dock = $("dock").value; applyDock(); save(); wind
 
 // ---------- Auto-tracking BizHawk (lua/z2r_autotracker.lua -> /z2r) ----------
 // Version Archipelago : lieux faits = drapeaux de la table du client (bit effacé = pris), PNJ = WRAM 0x7A18 (bit mis).
-// Objets et sorts : mémoire du jeu (0x077B-0x078C, 0x0796). Cristaux placés : 0x078D-0x0792 ; clés par palais : WRAM 0x7A11-0x7A16. Les objets de quête restent à la main.
+// Objets et sorts : mémoire du jeu (0x077B-0x078C, 0x0796). Cristaux placés : 0x078D-0x0792 ; clés par palais : WRAM 0x7A11-0x7A16. Objets de quête : 0x0798, 0x079A et 0x079C.
 const AUTO = (() => {
   function feed(hex) {
     const m = new Uint8Array(hex.length / 2);
@@ -632,6 +632,9 @@ const AUTO = (() => {
     more("Magic Container", magic - 4);
     if (R(0x796) & 0x10) more("Down Thrust", 1);
     if (R(0x796) & 0x04) more("Up Thrust", 1);
+    // objets de quête (mêmes adresses que le patch Archipelago)
+    [["Trophy", 0x798, 0x10], ["Water of Life", 0x79a, 0x40], ["Child", 0x79c, 0x20], ["Bagu's Letter", 0x79a, 0x08]]
+      .forEach(([id, a, bit]) => { if (R(a) & bit) more(id, 1); });
     const tick = name => { const s = E.SECTIONS[name]; if (s && !E.taken(s)) { E.setTaken(s, 1); ch = true; } };
     for (const [name, [off, bit]] of Object.entries(D.auto.flags)) if (!((R(0x600 + off) >> bit) & 1)) tick(name);
     for (const [name, [byte, bit]] of Object.entries(D.auto.npc)) if ((m[0x1a2 + byte] >> bit) & 1) tick(name);
