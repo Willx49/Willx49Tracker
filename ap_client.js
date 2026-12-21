@@ -486,6 +486,9 @@
         save();
       } }),
     tmcr: () => ({ games: ["The Minish Cap"], byId: true,
+      // la carte suit la seed : seulement les checks que le serveur connaît
+      ready: (names, ids) => window.tmSeed?.(T.tmcr, ids),
+      leave: () => window.tmSeed?.(null),
       items: (c, ids) => {
         const raise = (id, v) => {
           if (!ITEMS[id]) return;
@@ -662,7 +665,8 @@
       status("Archipelago : connecté", "ok", adapter.noChecks ? "Connecté. Les objets se cochent tout seuls."
         : "Connecté. Les objets et les checks se cochent tout seuls.");
       panel.style.display = "none";
-      adapter.ready?.([...checked, ...missing].map(id => locName[id] || ""));
+      const all = [...checked, ...missing];
+      adapter.ready?.(all.map(id => locName[id] || ""), all);
       apply();
       // OOTRR : les pierres et médaillons ne sont pas des objets d'Archipelago ; le client du jeu les publie
       // dans le stockage de la salle (clé ootrr_rewards_<équipe>_<slot>), départ compris
@@ -687,6 +691,7 @@
   function stop() {
     prefs.on = false; keep(); close();
     window.apLive = window.apKeyDrops = false;
+    adapter.leave?.();
     status("Archipelago : OFF", "off");
   }
 

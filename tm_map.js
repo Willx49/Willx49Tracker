@@ -126,6 +126,7 @@
   // ----- Règles : une liste de règles (OU) de jetons (ET) ; 0 impossible, 1 visible, 2 hors logique, 3 faisable -----
   function tokenLevel([type, name, arg]) {
     if (type === "C") return count(name) > 0 ? 3 : 0;
+    if (allPools && name === "has" && POOLS.has(arg)) return 3;
     const fn = G[name];
     if (typeof fn !== "function") return 0;
     const r = fn(...(arg ? arg.split("|") : []));
@@ -142,9 +143,11 @@
   };
 
   // ----- Checks -----
+  let seed = null, allPools = false;
+  const POOLS = new Set(["rupees_on", "digging_on", "underwater_on", "golden_enemy_on", "specialpot_on", "shopbag_extra_on", "ped_items_on"]);
   const done = () => (state.tm_done ||= {});
   const hosted = s => s.hosted && ITEMS[s.hosted];
-  const total = s => (hosted(s) ? 1 : s.count ?? 1);
+  const total = s => (hosted(s) ? 1 : seed?.counts.get(s.key) ?? s.count ?? 1);
   const taken = s => (hosted(s) ? (get(s.hosted) > 0 ? 1 : 0) : done()[s.key] || 0);
   const byHand = s => { (state.tm_user ||= {})[s.key] = 1; };   // coché par toi : l'auto-tracking n'y touche plus
   const setTaken = (s, n) => {
@@ -161,11 +164,30 @@
     G.function_data_fusion = {};
     levels = new Map(); visible = new Map();
     TMDATA.points.forEach(p => p.sections.forEach(s => {
-      visible.set(s, best(s.vis, 3) > 0);
+      // connecté à Archipelago : un check de la carte n'est montré que s'il existe dans la seed
+      visible.set(s, seed?.mapped.has(s.key) ? seed.counts.has(s.key) : best(s.vis, 3) > 0);
       levels.set(s, best(s.access, 3));
     }));
   }
   const spotShown = sp => (!sp.vis.length || best(sp.vis, 0) > 0) && !(sp.hide.length && best(sp.hide, 0) > 0);
+  // un point qui porte un check de la seed reste affiché même si l'option de pool du tracker est décochée
+  const shownInSeed = (p, sp) => {
+    allPools = !!seed && p.sections.some(s => seed.counts.has(s.key));
+    const shown = spotShown(sp);
+    allPools = false;
+    return shown;
+  };
+  // liste des lieux Archipelago de la seed (table : id -> sections) ; null = hors connexion
+  window.tmSeed = (table, ids) => {
+    seed = null;
+    if (table) {
+      const key = path => (SECTIONS[path] ? path : path.slice(1));
+      const counts = new Map();
+      ids.forEach(id => (table[id] || []).forEach(path => counts.set(key(path), (counts.get(key(path)) || 0) + 1)));
+      if (counts.size) seed = { counts, mapped: new Set(Object.values(table).flat().map(key)) };
+    }
+    paint();
+  };
   const sectionsOf = p => p.sections.filter(s => visible.get(s));
   const COLOR = ["no", "look", "seq", "yes"];
   function pointColor(list) {
@@ -309,7 +331,7 @@
     let can = 0, rest = 0;
     const counted = new Set(), now = current().id;
     els.forEach(({ p, sp, el, map }) => {
-      const shown = spotShown(sp), list = shown ? sectionsOf(p) : [];
+      const shown = shownInSeed(p, sp), list = shown ? sectionsOf(p) : [];
       list.forEach(s => {
         if (counted.has(s)) return;
         counted.add(s);
