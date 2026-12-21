@@ -487,10 +487,17 @@
       } }),
     tmcr: () => ({ games: ["The Minish Cap"], byId: true,
       items: (c, ids) => {
-        for (const [id, v] of Object.entries(packItems(T.tmcr_items, ids))) {
-          if (!ITEMS[id]) continue;
+        const raise = (id, v) => {
+          if (!ITEMS[id]) return;
           const next = Math.max(get(id), Math.min(v, maxOf(ITEMS[id])));
           if (next !== get(id)) put(id, next);
+        };
+        for (const [code, v] of Object.entries(packItems(T.tmcr_items, ids))) {
+          // la table donne des codes du paquet, pas toujours le nom de la case (lamp -> Lamp, wallet -> Wallet…)
+          if (code !== "smithsword") raise(ITEMS[code] ? code : BYCODE[code], v);
+          // « Progressive Sword » : l'épée progressive, ou les cinq cases séparées dans l'ordre
+          else if (codes().progressiveitems > 0) raise("sword0", v);
+          else ["smithsword", "greensword", "redsword", "bluesword", "foursword"].slice(0, v).forEach(id => raise(id, 1));
         }
         save(); refreshAll();
       },
