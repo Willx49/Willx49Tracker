@@ -11,6 +11,7 @@ import struct
 import threading
 import time
 
+from ss_chests import CHESTS
 from ss_flags import CHECKS
 
 MEM1 = 0x80000000
@@ -24,6 +25,9 @@ SAVE_DUNGEON = SAVE + 0x0A64  # u16[22][8], une ligne par zone
 SAVE_SCENE = SAVE + 0x1A64    # u16[26][8]
 SCENE_MANAGER = 0x805753E0  # SceneflagManager::sInstance (pointeur)
 LIVE_SCENE = 0x805A78D0     # SceneflagManager::sSceneFlags, u16[8] : drapeaux de la zone où se trouve Link
+TBOX_MANAGER = 0x805753F0   # TboxflagManager::sInstance (pointeur) : numéro de zone à +0x14
+LIVE_TBOX = 0x805753F4      # u16[2] : coffres ouverts dans la zone où se trouve Link
+SAVE_TBOX = SAVE + 0x2A64   # 4 octets par zone, 26 zones
 LIVE_TEMP = 0x805753E8      # SceneflagManager::sTempFlags, u16[4] (sert à vérifier la structure)
 STAGE_NAME = 0x805B388C
 TITLE_SCREEN = 0x80575780
@@ -150,8 +154,23 @@ def live_scene(mem):
     return scene, mem.read(LIVE_SCENE, 16)
 
 
+def read_chests(mem) -> bytearray:
+    """Drapeaux des coffres : la sauvegarde, plus ceux de la zone en cours (pas encore recopiés)."""
+    chests = bytearray(mem.read(SAVE_TBOX, 26 * 4))
+    manager = struct.unpack(">I", mem.read(TBOX_MANAGER, 4))[0]
+    if MEM1 <= manager < MEM1 + MEM1_SIZE - 0x18:
+        data = mem.read(manager, 0x18)
+        ptr, count = struct.unpack_from(">IH", data, 8)
+        scene = struct.unpack_from(">H", data, 0x14)[0]
+        if (ptr, count) == (LIVE_TBOX, 2) and scene < 26:
+            for i, byte in enumerate(mem.read(LIVE_TBOX, 4)):
+                chests[4 * scene + i] |= byte
+    return chests
+
+
 # ---------- lecture de la partie ----------
-def read_game(mem) -> dict:
+def read_game(mem, regular: bool = False) -> dict:
+    """regular : randomizer normal (patch réseau), sans les drapeaux ajoutés par Archipelago."""
     if mem.read(MEM1, 6) != b"SOUE01":
         raise OSError("autre jeu")
     stage = mem.read(STAGE_NAME, 8).split(b"\0")[0].decode("ascii", "replace")
@@ -197,7 +216,11 @@ def read_game(mem) -> dict:
             arrays["scene"][16 * scene + i] |= byte
     story = struct.unpack(">128H", arrays["story"])
     items.update({name: 1 for name, (word, bit) in STORY_ITEMS.items() if story[word] >> bit & 1})
-    checks = [name for name, flags_ in CHECKS.items() if any(arrays[kind][byte] & mask for kind, byte, mask in flags_)]
+    checks = {name for name, flags_ in CHECKS.items()
+              if not (regular and name in CHESTS) and any(arrays[kind][byte] & mask for kind, byte, mask in flags_)}
+    chests = read_chests(mem)   # les vrais drapeaux de coffres du jeu (Archipelago les met aussi)
+    checks.update(name for name, (byte, mask) in CHESTS.items() if chests[byte] & mask)
+    checks = [name for name in CHECKS if name in checks]
     return {"fresh": True, "stage": stage, "items": items, "checks": checks}
 
 
@@ -218,7 +241,9 @@ def state(source: str = "dolphin", ip: str = "") -> dict:
             _mem.close()
             _mem = None
         # wifi = jeu patché « réseau » ; wifiap = iso Archipelago (« Use Wii UDP Socket »)
-        return ss_wiiudp.state(ip, read_game, "net" if source == "wifi" else "ap")
+        if source == "wifi":
+            return ss_wiiudp.state(ip, lambda mem: read_game(mem, regular=True), "net")
+        return ss_wiiudp.state(ip, read_game, "ap")
     ss_wiiudp.close()   # on quitte la console
     if os.name != "nt":
         return {"fresh": False, "why": "windows"}
