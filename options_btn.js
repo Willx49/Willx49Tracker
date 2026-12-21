@@ -1,4 +1,14 @@
-﻿// WillxTracker : bouton « ⚙ » pour cacher / remettre les boutons d'options de l'en-tête (gain de place).
+﻿// WillxTracker : langue choisie sur l'écran d'accueil (anglais : on charge le dictionnaire puis le traducteur).
+(function () {
+  if (localStorage.getItem("willxtracker.lang") !== "en") return;
+  for (const src of ["i18n_en.js", "i18n.js"]) {
+    const s = document.createElement("script");
+    s.src = src; s.async = false;
+    document.body.appendChild(s);
+  }
+})();
+
+// WillxTracker : bouton « ⚙ » pour cacher / remettre les boutons d'options de l'en-tête (gain de place).
 // Le choix est gardé pour tous les trackers.
 (function () {
   const header = document.querySelector("header");

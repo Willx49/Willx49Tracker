@@ -24,12 +24,21 @@
   .game img { width: 58px; height: 58px; object-fit: contain; pointer-events: none; }
   .game b { font: bold 15px "Segoe UI", sans-serif; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000; }
   #empty { display: none; opacity: .7; }
+  #lang { display: flex; justify-content: flex-end; gap: 6px; margin-bottom: 10px; }
+  #lang button, #firstlang button { font: bold 14px Georgia, serif; color: #e8e4da; background: rgba(120,118,110,.35); border: 1px solid #77746b; border-radius: 6px; padding: 4px 12px; cursor: pointer; }
+  #lang button.on { border-color: #d9a63c; box-shadow: 0 0 8px 1px #d9a63c; }
+  #firstlang { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(0,0,0,.92); }
+  #firstlang button { font-size: 20px; min-width: 200px; padding: 12px; border-color: #d9a63c; }
 </style>
 </head>
 <body>
 <div class="bg"></div>
 <header>TRACKER<small>WILLXTRACKER</small></header>
 <main>
+  <div id="lang" role="group" aria-label="Langue / Language">
+    <button type="button" data-lang="fr">Français</button>
+    <button type="button" data-lang="en">English</button>
+  </div>
   <input id="search" type="search" placeholder="Chercher un jeu…" aria-label="Chercher un jeu">
   <select id="series" aria-label="Filtrer par jeu"></select>
   <div id="games"></div>
@@ -82,6 +91,27 @@ function render() {
 search.addEventListener("input", render);
 series.addEventListener("change", render);
 render();
+
+// Choix de la langue : demandé au premier démarrage, modifiable ensuite avec les boutons en haut.
+const LANG_KEY = "willxtracker.lang";
+function setLang(l) { localStorage.setItem(LANG_KEY, l); location.reload(); }
+const lang = localStorage.getItem(LANG_KEY);
+document.querySelectorAll("#lang button").forEach(b => {
+  b.classList.toggle("on", b.dataset.lang === (lang || "fr"));
+  b.addEventListener("click", () => setLang(b.dataset.lang));
+});
+if (!lang) {
+  const box = document.createElement("div");
+  box.id = "firstlang";
+  box.innerHTML = `<b>Choisis ta langue · Choose your language</b>`;
+  for (const [code, label] of [["fr", "Français"], ["en", "English"]]) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = label;
+    b.addEventListener("click", () => setLang(code));
+    box.appendChild(b);
+  }
+  document.body.appendChild(box);
+}
 </script>
 <script src="options_btn.js"></script>
 </body>

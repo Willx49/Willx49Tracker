@@ -34,8 +34,8 @@
     const cellBox = group("Taille des cases d'objets", "");
     const widthBox = objsize ? null : group("Largeur du tracker dans la fenêtre", "Largeur ");
     if (objsize) {   // le réglage existant « Objets − % + » est une largeur : même nom que partout (seul le mot change)
-      const word = [...objsize.childNodes].find(n => n.nodeType === 3 && n.textContent.trim() === "Objets");
-      if (word) word.textContent = word.textContent.replace("Objets", "Largeur");
+      const word = [...objsize.childNodes].find(n => n.nodeType === 3 && /^(Objets|Items)$/.test(n.textContent.trim()));   // « Items » en anglais
+      if (word) word.textContent = word.textContent.replace(/Objets|Items/, "Largeur");
     }
 
     function draw() {

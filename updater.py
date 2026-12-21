@@ -1,4 +1,4 @@
-﻿"""Mise à jour automatique de WillxTracker.exe à partir des releases GitHub.
+"""Mise à jour automatique de WillxTracker.exe à partir des releases GitHub.
 
 Au démarrage : on regarde la dernière release ; si elle est plus récente, on télécharge le nouvel exe à côté
 de l'actuel et on vérifie son empreinte SHA-256. À la fermeture : il prend la place de l'ancien.
@@ -11,7 +11,7 @@ import re
 import sys
 import urllib.request
 
-VERSION = "1.0.8"   # à augmenter à chaque release (tag GitHub « v1.0.1 », etc.)
+VERSION = "1.0.9"   # à augmenter à chaque release (tag GitHub « v1.0.1 », etc.)
 REPO = "Willx49/Willx49Tracker"
 LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
 DOWNLOADS = f"https://github.com/{REPO}/releases/download/"
