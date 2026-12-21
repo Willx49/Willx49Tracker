@@ -361,6 +361,27 @@
     paint: () => changed(),
   });
 
+  // ---------- ALTTPR en Keysanity : la carte découpe certains donjons en plusieurs zones ----------
+  const aginahFront = ["Castle Tower - Room 03"], aginahBack = ["Castle Tower - Dark Maze"];
+  const LTTP_KEYSANITY = {
+    "Hyrule Castle & Sanctuary/Escape": ["Hyrule Castle - Map Chest", "Hyrule Castle - Boomerang Chest", "Hyrule Castle - Zelda's Chest", "Sewers - Dark Cross"],
+    "Hyrule Castle & Sanctuary/Back": ["Sewers - Secret Room - Left", "Sewers - Secret Room - Middle", "Sewers - Secret Room - Right"],
+    "Hyrule Castle & Sanctuary/Sanctuary": ["Sanctuary"],
+    "Agahnim's Tower/Front": aginahFront, "Agahnim's Tower/Back": aginahBack,
+    "Agahnim/Front": aginahFront, "Agahnim/Back": aginahBack,   // inversé + keysanity
+    "Tower of Hera/Lower": ["Tower of Hera - Basement Cage", "Tower of Hera - Map Chest", "Tower of Hera - Big Key Chest"],
+    "Tower of Hera/Upper": ["Tower of Hera - Compass Chest", "Tower of Hera - Big Chest", "Tower of Hera - Boss"],
+    "Swamp Palace/Entrance": ["Swamp Palace - Entrance"], "Swamp Palace/Bomb Wall": ["Swamp Palace - Map Chest"],
+    "Swamp Palace/Dungeon": ["Swamp Palace - Big Chest", "Swamp Palace - Big Key Chest", "Swamp Palace - Compass Chest",
+      "Swamp Palace - West Chest", "Swamp Palace - Flooded Room - Left", "Swamp Palace - Flooded Room - Right",
+      "Swamp Palace - Waterfall Room", "Swamp Palace - Boss"],
+    "Skull Woods/Front": ["Skull Woods - Compass Chest", "Skull Woods - Map Chest", "Skull Woods - Big Chest", "Skull Woods - Pot Prison",
+      "Skull Woods - Pinball Room", "Skull Woods - Big Key Chest"],
+    "Skull Woods/Back": ["Skull Woods - Bridge Room", "Skull Woods - Boss"],
+    "Thieves Town/Front": ["Thieves' Town - Map Chest", "Thieves' Town - Ambush Chest", "Thieves' Town - Compass Chest", "Thieves' Town - Big Key Chest"],
+    "Thieves Town/Back": ["Thieves' Town - Attic", "Thieves' Town - Blind's Cell", "Thieves' Town - Big Chest", "Thieves' Town - Boss"],
+  };
+
   // ---------- un adaptateur par page ----------
   const ADAPTERS = {
     ootr: () => ({ games: ["Ocarina of Time", "Ship of Harkinian"],
@@ -402,13 +423,23 @@
         M.markDone(out);
       } }),
     alttpr: () => ({ games: ["A Link to the Past"], items: c => setCells(lttpItems(c)),
+      paint: () => window.mapRefresh?.(),
+      // Agahnim, cristaux, pendentifs et clés des pots ne passent pas par Archipelago : on les lit dans le jeu (SNI)
+      ready: locations => {
+        window.apLive = true;
+        window.apKeyDrops = locations.some(name => /Key Drop|Pot Key/.test(name));   // « key drop shuffle » : déjà comptées
+        if (!AUTO.on) setAuto(true);
+      },
       checks: list => {
         const seen = new Set(list.map(l => l.name)), done = (state.map_done ||= {});
-        const table = { ...T.alttpr, "Agahnim/Coffres": ["Castle Tower - Room 03", "Castle Tower - Dark Maze"] };
+        let mode = "standard";
+        try { mode = JSON.parse(localStorage.getItem("willxtracker.alttp.map")).mode || mode; } catch {}
+        const table = { ...T.alttpr, "Agahnim/Coffres": [...aginahFront, ...aginahBack],
+          ...(mode.includes("keysanity") ? LTTP_KEYSANITY : {}) };
         for (const [key, base] of Object.entries(table)) {
-          const names = /\/(Dungeon|Escape)$/.test(key) ? base.concat(Object.entries(table)
-            .filter(([k]) => k.split("/")[0] === key.split("/")[0]).flatMap(([, l]) => l).filter(x => / - Boss$/.test(x))) : base;
-          const node = Object.values(MAPDATA).map(m => m[key.split("/")[0]]).find(Boolean);
+          const names = [...new Set(/\/(Dungeon|Escape)$/.test(key) ? base.concat(Object.entries(table)
+            .filter(([k]) => k.split("/")[0] === key.split("/")[0]).flatMap(([, l]) => l).filter(x => / - Boss$/.test(x))) : base)];
+          const node = MAPDATA[mode]?.[key.split("/")[0]];
           const section = node?.sections.find(s => s.name === key.split("/")[1]);
           const n = names.filter(x => seen.has(x)).length;
           if (!section || !n) continue;
@@ -507,7 +538,7 @@
   try { prefs = { ...prefs, ...JSON.parse(localStorage.getItem(PREF)) }; } catch {}
   const keep = () => localStorage.setItem(PREF, JSON.stringify(prefs));
   let password = "";   // jamais enregistré
-  let game = "", itemName = null, locName = null, received = [], checked = new Set(), last = "", slotSettings = null, slotAp = null, slotData = null, team = 0, slot = 0;
+  let game = "", itemName = null, locName = null, received = [], checked = new Set(), last = "", slotSettings = null, slotAp = null, slotData = null, team = 0, slot = 0, missing = [];
 
   // applique tout ce qu'on a reçu dès que les noms sont connus
   function apply(force) {
@@ -614,6 +645,7 @@
       if (adapter.games ? !adapter.games.includes(game) : !adapter.like.test(game))
         return refuse(`Ce joueur joue à « ${game} », pas au jeu de ce tracker.`);
       (p.checked_locations || []).forEach(id => checked.add(id));
+      missing = p.missing_locations || [];
       send({ cmd: "GetDataPackage", games: [game] });   // noms des objets et des checks
     } else if (p.cmd === "DataPackage") {
       const data = p.data?.games?.[game];
@@ -623,6 +655,7 @@
       status("Archipelago : connecté", "ok", adapter.noChecks ? "Connecté. Les objets se cochent tout seuls."
         : "Connecté. Les objets et les checks se cochent tout seuls.");
       panel.style.display = "none";
+      adapter.ready?.([...checked, ...missing].map(id => locName[id] || ""));
       apply();
       // OOTRR : les pierres et médaillons ne sont pas des objets d'Archipelago ; le client du jeu les publie
       // dans le stockage de la salle (clé ootrr_rewards_<équipe>_<slot>), départ compris
@@ -646,6 +679,7 @@
   }
   function stop() {
     prefs.on = false; keep(); close();
+    window.apLive = window.apKeyDrops = false;
     status("Archipelago : OFF", "off");
   }
 

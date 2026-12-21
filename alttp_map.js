@@ -29,7 +29,7 @@
   const KEYSANITY = { ...BOTH,
     "Hyrule Castle & Sanctuary/Escape": "114:4 113:4 128:4 50:4", "Hyrule Castle & Sanctuary/Back": "17:4 17:5 17:6",
     "Hyrule Castle & Sanctuary/Sanctuary": "18:4",
-    "Agahnim's Tower/Front": "224:4", "Agahnim's Tower/Back": "208:4",
+    "Agahnim's Tower/Front": "224:4", "Agahnim's Tower/Back": "208:4", "Agahnim/Front": "224:4", "Agahnim/Back": "208:4",
     "Tower of Hera/Lower": "135:10 119:4 135:4", "Tower of Hera/Upper": "39:4 39:5 7:11",
     "Swamp Palace/Entrance": "40:4", "Swamp Palace/Bomb Wall": "55:4",
     "Swamp Palace/Dungeon": "54:4 53:4 52:4 70:4 118:4 118:5 102:4 6:11",
@@ -231,11 +231,13 @@
       const prev = AUTO.last["map:" + key];
       AUTO.last["map:" + key] = taken;
       if (taken === prev || (prev === undefined && !taken)) return;
-      done()[key] = taken;
+      done()[key] = window.apLive ? Math.max(taken, done()[key] || 0) : taken;
       changed = true;
     }));
     if (changed) { save(); refresh(); }
   };
+
+  window.mapRefresh = () => refresh();
 
   // ----- Affichage -----
   const style = document.createElement("style");
@@ -342,7 +344,7 @@
   view.querySelectorAll("select[data-pref]").forEach(sel => sel.addEventListener("change", () => {
     prefs[sel.dataset.pref] = sel.dataset.pref === "gt" ? +sel.value : sel.value;
     keep();
-    if (sel.dataset.pref === "mode") build();
+    if (sel.dataset.pref === "mode") { build(); window.apResync?.(); }
     if (sel.dataset.pref === "dock") updateLayout();
     refresh();
   }));

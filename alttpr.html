@@ -927,8 +927,8 @@ const KEEP = ["bombs", "mushroom"];   // consommables : une fois obtenus, ils re
 function addKeyDrops(values, mem) {
   for (const [id, rooms] of Object.entries(KEY_DROPS)) {
     const n = rooms.filter(r => mem[r * 2 + 1] & 0x04).length;
-    state["drop_" + id] = n;
-    values["sk_" + id] += n;
+    state["drop_" + id] = window.apKeyDrops ? 0 : n;
+    values["sk_" + id] += state["drop_" + id];
   }
   return values;
 }
@@ -941,7 +941,7 @@ function autoApply(values) {
     AUTO.last[id] = v;
     if (v === prev || (prev === undefined && !v)) return;
     const nv = Math.min(v, cell.max);
-    state[id] = KEEP.includes(id) ? Math.max(get(id), nv) : nv;
+    state[id] = window.apLive || KEEP.includes(id) ? Math.max(get(id), nv) : nv;   // avec Archipelago, on ne décoche jamais
     cell.update(); changed++;
   });
   if (changed) save();
@@ -997,7 +997,8 @@ async function connect() {
   if (!ws) { autoStatus("Auto-tracking : ON · SNI absent", "err", "Lance sni.exe puis laisse-le ouvert."); return; }
   AUTO.ws = ws;
   const devices = await request(ws, "DeviceList");
-  const source = SOURCES[autoSource.value], device = devices.find(d => source.match.test(d));
+  // avec Archipelago, n'importe quel appareil vu par SNI est le bon (c'est celui du client AP)
+  const source = SOURCES[autoSource.value], device = devices.find(d => source.match.test(d)) || (window.apLive && devices[0]);
   if (!device) {
     dropSocket();
     autoStatus(`Auto-tracking : ON · ${source.none}`, "wait", source.help);
