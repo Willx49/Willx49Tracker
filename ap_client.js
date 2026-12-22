@@ -514,7 +514,7 @@
       leave: () => window.tmSeed?.(null),
       items: (c, ids) => {
         const raise = (id, v) => {
-          if (!ITEMS[id]) return;
+          if (id === "hearts" || !ITEMS[id]) return;   // les coeurs sont calculés à part
           const next = Math.max(get(id), Math.min(v, maxOf(ITEMS[id])));
           if (next !== get(id)) put(id, next);
         };
@@ -525,6 +525,9 @@
           else if (codes().progressiveitems > 0) raise("sword0", v);
           else ["smithsword", "greensword", "redsword", "bluesword", "foursword"].slice(0, v).forEach(id => raise(id, 1));
         }
+        // nombre de coeurs : 3 au départ, +1 par Heart Container, +1 par 4 Heart Pieces (la case 0 = 1 coeur).
+        // Valeur exacte, pour corriger aussi un nombre trop haut.
+        put("hearts", Math.min(maxOf(ITEMS.hearts), 2 + has(c, "Heart Container") + Math.floor(has(c, "Heart Piece") / 4)));
         save(); refreshAll();
       },
       checks: list => {

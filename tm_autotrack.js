@@ -1305,7 +1305,7 @@ G.print("Clouds Obtained", G.CloudsFused);
 G.updateHearts = function (segment_215, address_216) {
 let item_217 = R.method(G.Tracker, "FindObjectForCode", "hearts");
 if (R.t(item_217)) {
-item_217["CurrentStage"] = ((G.ReadU8(segment_215, address_216) / 8) - 3);
+item_217["CurrentStage"] = (Math.floor(G.ReadU8(segment_215, address_216) / 8) - 1);   // la case 0 = 1 coeur
 }
 };
 G.updateBigKeys = function (segment_218, code_219) {
