@@ -528,6 +528,8 @@
         // « Progressive Bow / Boomerang / Shield » : le niveau est le nombre d'exemplaires reçus
         for (const [num, code] of [[2304, "bow"], [2816, "boomerang"], [3328, "shield"]])
           raise(ITEMS[code] ? code : BYCODE[code], ids.filter(i => i === num).length);
+        // Great Spin, Fast Spin, Fast Split et Long Spin permettent aussi l'attaque tournoyante (logique de l'apworld)
+        if (["Greatspin", "Fast Spin Scroll", "Fast Split Scroll", "Long Spin"].some(n => has(c, n))) raise("spinattack", 1);
         // nombre de coeurs : 3 au départ, +1 par Heart Container, +1 par 4 Heart Pieces (la case 0 = 1 coeur).
         // Valeur exacte, pour corriger aussi un nombre trop haut.
         put("hearts", Math.min(maxOf(ITEMS.hearts), 2 + has(c, "Heart Container") + Math.floor(has(c, "Heart Piece") / 4)));

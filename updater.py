@@ -11,7 +11,7 @@ import re
 import sys
 import urllib.request
 
-VERSION = "1.0.18"   # à augmenter à chaque release (tag GitHub « v1.0.1 », etc.)
+VERSION = "1.0.19"   # à augmenter à chaque release (tag GitHub « v1.0.1 », etc.)
 REPO = "Willx49/Willx49Tracker"
 LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
 DOWNLOADS = f"https://github.com/{REPO}/releases/download/"
