@@ -170,6 +170,8 @@
       received = []; last = {};
       applySettings(p.slot_data || {});
       applyChecks(p.checked_locations);
+      window.apSeedSet(Object.values(MMAPLOC).flat(),
+        [...p.checked_locations || [], ...p.missing_locations || []].flatMap(id => MMAPLOC[id] || []));
       status("Archipelago : connecté", "ok", "Connecté. Les objets et les checks se cochent tout seuls.");
       panel.style.display = "none";
     } else if (p.cmd === "ReceivedItems") {
@@ -182,6 +184,7 @@
     }
   }
   function stop() {
+    window.apSeedSet(null);
     prefs.on = false; keep(); close();
     status("Archipelago : OFF", "off");
   }

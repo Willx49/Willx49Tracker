@@ -13,7 +13,7 @@
   const done = () => (state.ootr_done ||= {});
   const left = id => !done()[id];
   const setDone = (id, on) => { if (on) done()[id] = 1; else delete done()[id]; };
-  const shown = id => { const c = CHECKS[id].cat; return !c || prefs[c]; };
+  const shown = id => { const c = CHECKS[id].cat; return (!c || prefs[c]) && window.apSeed?.has(id) !== false; };
 
   // ----- Logique : objets cochés + réglages de la seed -----
   const CHOICES = [
@@ -284,6 +284,7 @@
     98: "Goron City", 99: "Lon Lon Ranch", 100: "Outside Ganon's Castle" };
   let last = {}, lastScene = -1;
   // appelé par l'auto-tracking de ootr.html : ne coche qu'à l'apparition d'un drapeau, ne décoche jamais
+  window.apRepaint = () => { closePop(); paint(); };
   window.OOTMap = {
     reset() { last = {}; lastScene = -1; },
     apply(hex) {

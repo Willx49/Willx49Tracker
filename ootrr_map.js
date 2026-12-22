@@ -185,7 +185,8 @@
   let open = null;
   const closePop = () => { open = null; pop.style.display = "none"; };
   const current = () => MAPS[prefs.tab] || MAPS.Overworld;
-  const checksOf = p => p.s.filter(i => shown.has(i));
+  const inSeed = i => window.apSeed?.has(i) ?? shown.has(i);
+  const checksOf = p => p.s.filter(inSeed);
 
   const els = OOTRRDATA.points.map(p => {
     const m = MAPS[p.m], el = document.createElement("button");
@@ -288,7 +289,7 @@
       el.innerHTML = `${esc(m.label)}<small>${rest.length ? `${open} / ${rest.length}` : "✔"}</small>`;
       el.title = `${m.label} : ${open} faisables sur ${rest.length} restants`;
     });
-    const all = [...shown], made = all.filter(k => !left(k)).length;
+    const all = [...new Set([...shown, ...OOTRRDATA.points.flatMap(p => p.s)])].filter(inSeed), made = all.filter(k => !left(k)).length;
     $("#mapcount").textContent = `${all.filter(k => left(k) && access(k) === "yes").length} faisables / ${all.length - made} restants`;
     drawPop();
   }
@@ -328,6 +329,7 @@
   });
 
   // ----- Archipelago : réglages du seed et checks faits (appelé par ap_client.js) -----
+  window.apRepaint = () => { closePop(); paint(); };
   window.OOTRRMap = {
     // réglages de la salle (slot_data.settings) et portes de donjon (slot_data.entrances) ; une seule fois par seed
     seed(set, slotData) {

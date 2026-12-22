@@ -186,13 +186,14 @@
   const nameOf = new Map();
   Object.values(MAPDATA).forEach(m => Object.entries(m).forEach(([k, n]) => nameOf.set(n, k)));
   function sectionLevel(n, s) { return Math.min(locationLevel(nameOf.get(n)), rules(s.rules)); }
-  const left = (n, s) => s.hosted === "aga1" ? (get("aga") ? 0 : 1) : Math.max(0, s.count - (done()[sectionKey(n, s)] || 0));
+  const total = (n, s) => window.apSeed && !s.hosted ? window.apSeed.total(sectionKey(n, s), s.count) : s.count;
+  const left = (n, s) => s.hosted === "aga1" ? (get("aga") ? 0 : 1) : Math.max(0, total(n, s) - (done()[sectionKey(n, s)] || 0));
   // la ligne « Agahnim » de la carte et la case du tracker vont ensemble
   const syncAga = (s, v) => { if (s.hosted === "aga1") { state.aga = v ? 1 : 0; CELLS.aga?.update(); } };
 
   // pour un donjon : combien de coffres restants sont faisables (ok) ou au moins atteignables (maybe)
   function chestState(n, s) {
-    const rest = left(n, s), taken = s.count - rest, top = locationLevel(nameOf.get(n));
+    const rest = left(n, s), taken = total(n, s) - rest, top = locationLevel(nameOf.get(n));
     const levels = s.chests.map(list => Math.min(top, rules(list)));
     const stillOpen = min => Math.max(0, Math.min(rest, levels.filter(l => l >= min).length - taken));
     return { rest, ok: stillOpen(FULL), maybe: stillOpen(BREAK), look: levels.includes(INSPECT) };
@@ -238,6 +239,7 @@
   };
 
   window.mapRefresh = () => refresh();
+  window.apRepaint = () => { open = null; refresh(); };
 
   // ----- Affichage -----
   const style = document.createElement("style");
@@ -304,8 +306,9 @@
     if (!open) { pop.style.display = "none"; return; }
     const { n, el } = open;
     pop.innerHTML = `<h5>${n.name}<span data-close>✕</span></h5>` + n.sections.map((s, i) => {
+      if (!total(n, s)) return "";
       const rest = left(n, s), color = rest ? LEVEL_COLOR[shownLevel(n, s)] : "#888";
-      const amount = s.chests && rest ? `${chestState(n, s).ok} faisables / ${rest}` : `${rest}/${s.count}`;
+      const amount = s.chests && rest ? `${chestState(n, s).ok} faisables / ${rest}` : `${rest}/${total(n, s)}`;
       return `<div class="sec" data-i="${i}" style="color:${color}"><span>${s.name}</span><b>${s.hosted ? (rest ? "à battre" : "✔") : amount}</b></div>`;
     }).join("") + `<div class="note">clic : prendre · clic droit : remettre</div>`;
     pop.style.display = "block";
@@ -318,7 +321,7 @@
   function refresh() {
     if (document.getElementById("map").style.display === "none") { open = null; pop.style.display = "none"; return; }
     memo = new Map();
-    points.forEach(p => { p.el.style.background = pointColor(p.n); });
+    points.forEach(p => { p.el.style.background = pointColor(p.n); p.el.hidden = p.n.sections.every(s => !total(p.n, s)); });
     let now = 0, rest = 0;
     Object.values(nodes()).forEach(n => n.sections.forEach(s => {
       if (s.hosted) return;
@@ -333,8 +336,8 @@
     if (e.target.closest("[data-close]")) { open = null; drawPop(); return; }
     if (!row || !open) return;
     const s = open.n.sections[+row.dataset.i], key = sectionKey(open.n, s);
-    const taken = s.count - left(open.n, s);
-    done()[key] = Math.max(0, Math.min(s.count, taken + dir));
+    const taken = total(open.n, s) - left(open.n, s);
+    done()[key] = Math.max(0, Math.min(total(open.n, s), taken + dir));
     syncAga(s, done()[key]);
     save(); refresh();
   }
@@ -344,7 +347,7 @@
   view.querySelectorAll("select[data-pref]").forEach(sel => sel.addEventListener("change", () => {
     prefs[sel.dataset.pref] = sel.dataset.pref === "gt" ? +sel.value : sel.value;
     keep();
-    if (sel.dataset.pref === "mode") { build(); window.apResync?.(); }
+    if (sel.dataset.pref === "mode") { build(); window.apReseed?.(); window.apResync?.(); }
     if (sel.dataset.pref === "dock") updateLayout();
     refresh();
   }));

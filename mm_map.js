@@ -175,7 +175,7 @@
     els.push({ p, sp, el });
   }));
 
-  const sectionsOf = p => p.sections.filter(shownSection);
+  const sectionsOf = p => p.sections.filter(k => window.apSeed?.has(k) ?? shownSection(k));
   function pointColor(list) {
     const rest = list.filter(left);
     if (!rest.length) return "empty";
@@ -299,6 +299,7 @@
   // Carte à droite / à gauche : à côté du tracker. En haut / en bas : les onglets du tracker se placent en colonnes.
   const shownMap = () => section.style.display !== "none";
   const isStrip = () => shownMap() && (prefs.dock === "top" || prefs.dock === "bottom");
+  window.apRepaint = () => { closePop(); paint(); };
   window.prepareMap = () => {
     appEl.classList.toggle("strip", isStrip());
     const cols = [...appEl.querySelectorAll(":scope > section")].filter(s => s.style.display !== "none").length;

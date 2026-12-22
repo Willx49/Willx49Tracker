@@ -141,12 +141,18 @@
     pop.scrollTop = scroll;
   }
 
-  const ALL = [...new Set(PHMAP.points.flatMap(p => p.checks))];
-  const tabChecks = PHMAP.tabs.map(checksOfTab);
+  PHMAP.points.forEach(p => { p.all = p.checks; });
+  let ALL = [], tabChecks = [];
+  function applyFilter() {
+    PHMAP.points.forEach(p => { p.checks = p.all.filter(k => window.apSeed?.has(k) !== false); });
+    ALL = [...new Set(PHMAP.points.flatMap(p => p.checks))];
+    tabChecks = PHMAP.tabs.map(checksOfTab);
+  }
+  applyFilter();
   function paint() {
     const now = current().id;
     els.forEach(({ p, el }) => {
-      el.hidden = p.map !== now;
+      el.hidden = p.map !== now || !p.checks.length;
       if (el.hidden) return;
       const rest = p.checks.filter(left);
       const lv = rest.map(levelOf), ok = lv.filter(v => v === 2).length;
@@ -166,6 +172,7 @@
 
   document.addEventListener("click", closePop);
   window.phPaint = paint;
+  window.apRepaint = () => { closePop(); applyFilter(); paint(); };
 
   // ----- Taille et place de la carte, réglées à part du reste du tracker -----
   const section = document.getElementById("map"), button = document.getElementById("togglemap");

@@ -496,10 +496,12 @@ function evaluate() {
 const TABS = [["overworld", "Surface"], ["d1", "D1"], ["d2", "D2"], ["d3", "D3"], ["d4", "D4"], ["d5", "D5"], ["d6", "D6"], ["d7", "D7"], ["d8", "D8"], ["d0", "D0 Color"], ["underworld", "Intérieurs"]];
 const MAPFILE = m => IMG("map_" + m);
 let IMGSIZE = {};
+// pendant une connexion Archipelago, la carte suit la seed
+const listed = c => window.apSeed?.has(c.id) ?? !c.vanilla;
 function nodeGroups(tab) {
   const groups = new Map();
   for (const c of Object.values(CHECKS)) {
-    if (c.vanilla) continue;
+    if (!listed(c)) continue;
     for (const l of c.locs) {
       if (l.map !== tab) continue;
       const key = l.x + "," + l.y;
@@ -520,6 +522,7 @@ function groupStatus(g) {
   const rup = best >= 0 && reach.every(c => c.rup && S.rupees < c.rup);
   return { cls: best < 0 ? "out" : "l" + best, n: open.length, rup };
 }
+window.apRepaint = () => { document.getElementById("pop").classList.add("hide"); update(false); };
 function paintMap() {
   const box = document.getElementById("mapbox"), img = document.getElementById("mapimg");
   const want = MAPFILE(S.tab);
@@ -630,7 +633,7 @@ document.addEventListener("click", e => { if (!e.target.closest("#pop")) documen
 function buildTabs() {
   const t = document.getElementById("tabs"); t.innerHTML = "";
   for (const [id, label] of TABS) {
-    const open = Object.values(CHECKS).filter(c => !c.vanilla && !isDone(c) && c.locs.some(l => l.map === id));
+    const open = Object.values(CHECKS).filter(c => listed(c) && !isDone(c) && c.locs.some(l => l.map === id));
     const ready = open.filter(c => levelOf(c) >= 0).length;
     const b = document.createElement("button");
     b.className = id === S.tab ? "act" : "";
@@ -667,7 +670,7 @@ function paintAll() {
   for (const { it, el } of cells) paintCell(el, it);
   // compteur restant par donjon
   const remain = {};
-  for (const c of Object.values(CHECKS)) if (!c.vanilla && c.dun !== null && !isDone(c)) remain[c.dun] = (remain[c.dun] || 0) + 1;
+  for (const c of Object.values(CHECKS)) if (listed(c) && c.dun !== null && !isDone(c)) remain[c.dun] = (remain[c.dun] || 0) + 1;
   for (const { it, el, d } of dcells) {
     if (it.ro) {
       const n = remain[d] || 0;
@@ -1129,6 +1132,7 @@ buildOpts();
 full();
 </script>
 <script src="sec_size.js"></script>
+<script src="ap_seed.js"></script>
 <script src="ap_client.js"></script>
 <script src="options_btn.js"></script>
 </body>

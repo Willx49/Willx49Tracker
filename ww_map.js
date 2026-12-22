@@ -87,11 +87,12 @@
   const done = () => (state.ww_done ||= {});
   const taken = id => done()[NODES[id].k] || 0;
   const setTaken = (id, n) => { if (n) done()[NODES[id].k] = n; else delete done()[NODES[id].k]; };
-  const left = id => taken(id) < NODES[id].c;
+  const total = id => window.apSeed ? window.apSeed.total(NODES[id].k, NODES[id].c) : NODES[id].c;
+  const left = id => taken(id) < total(id);
   const pointShown = p => (!p.show.length || best(p.show, 0) > 0) && !(p.hide.length && best(p.hide, 0) > 0);
   // checks exclus par le preset chargé : jamais affichés ni comptés
   const excluded = new Set(state.ww_excluded || []);
-  const checksOf = p => p.checks.filter(([id]) => visible(id) && !excluded.has(NODES[id].k));
+  const checksOf = p => p.checks.filter(([id]) => window.apSeed?.has(NODES[id].k) ?? (visible(id) && !excluded.has(NODES[id].k)));
   const COLOR = ["no", "look", "seq", "yes"];
   function pointColor(list) {
     const rest = list.filter(([id]) => left(id)).map(([id]) => level[id]);
@@ -216,7 +217,7 @@
       el.hidden = current().id !== "seachart";
       let can = 0, rest = 0;
       sets[i].forEach(id => {
-        const n = Math.max(0, NODES[id].c - taken(id));
+        const n = Math.max(0, total(id) - taken(id));
         rest += n; if (level[id] === 3) can += n;
       });
       el.textContent = `${can}/${rest}`;
@@ -237,7 +238,7 @@
 
   function toggleAll(p) {
     const list = checksOf(p), all = list.every(([id]) => !left(id));
-    list.forEach(([id]) => setTaken(id, all ? 0 : NODES[id].c));
+    list.forEach(([id]) => setTaken(id, all ? 0 : total(id)));
     save(); paint();
   }
 
@@ -246,7 +247,7 @@
     const { p, el } = open, list = checksOf(p);
     const scroll = pop.scrollTop;
     pop.innerHTML = `<h5>${esc(p.name)}<span data-close>✕</span></h5>`
-      + list.map(([id, label], i) => `<div class="wwchk ${left(id) ? COLOR[level[id]] : "empty"}" data-i="${i}">${esc(label)}${NODES[id].c > 1 ? ` (${taken(id)}/${NODES[id].c})` : ""}</div>`).join("")
+      + list.map(([id, label], i) => `<div class="wwchk ${left(id) ? COLOR[level[id]] : "empty"}" data-i="${i}">${esc(label)}${total(id) > 1 ? ` (${taken(id)}/${total(id)})` : ""}</div>`).join("")
       + `<button class="all">Tout fait / tout remettre</button>`;
     pop.onclick = e => {
       e.stopPropagation();
@@ -276,7 +277,7 @@
       list.forEach(([id]) => {
         if (counted.has(id)) return;
         counted.add(id);
-        const n = NODES[id].c - taken(id);
+        const n = total(id) - taken(id);
         if (n > 0) { rest += n; if (level[id] === 3) can += n; }
       });
       el.hidden = !list.length || p.map !== current().id;
@@ -399,6 +400,7 @@
   button.addEventListener("click", closePop);
 
   // auto-tracking : ouvre la carte du lieu où se trouve le joueur
+  window.apRepaint = () => { closePop(); paint(); };
   window.wwMap = { follow(tab) {
     if (prefs.tab === tab) return;
     prefs.tab = tab; keep(); closePop(); showTab(); paint(); fitToWindow();

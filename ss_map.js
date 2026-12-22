@@ -117,6 +117,8 @@
   // les donjons non requis ne sont masqués qu'une fois les donjons requis cochés
   const chosen = () => cfg.dungeonCount === 0 || dungeonNames.some(d => state["req_" + d]);
   function banned(c) {
+    const inSeed = window.apSeed?.has(c.id);
+    if (inSeed !== undefined) return !inSeed;
     // lieux exclus par le preset ; un cube ne sert à rien si son coffre est exclu
     const excluded = cfg.excluded;
     if (excluded && (excluded.includes(c.n) || (c.t === "cube" && excluded.includes(SSOPT.cubes[c.n])))) return true;
@@ -359,6 +361,7 @@
     refresh(true);
     if (section.style.display !== "none") section.scrollIntoView({ behavior: "smooth", block: "nearest" });
   });
+  window.apRepaint = () => refresh(true);
   window.ssSolve = solve;
   window.ssRefresh = () => refresh(true);   // après une mise à jour par l'auto-tracking
   showControls();

@@ -112,7 +112,7 @@
       r.hide.forEach(([block, list]) => list.forEach(n => hidden.add(`${block || ""}|${n}`)));
     });
   }
-  const shownChecks = p => p.checks.filter(c => !hidden.has(`${p.block ? p.name : ""}|${c.n}`));
+  const shownChecks = p => p.checks.filter(c => window.apSeed?.has(keyOf(p, c)) ?? !hidden.has(`${p.block ? p.name : ""}|${c.n}`));
   const colorOf = c => cond(c.c)(env) ? "yes" : c.s && cond(c.s)(env) ? "look" : "no";
   function pointColor(p, list) {
     const left = list.filter(c => !done()[keyOf(p, c)]);
@@ -336,6 +336,7 @@
   document.addEventListener("click", closePop);
 
   const spawns = TPDATA.rules.filter(r => r.list === "Random Spawn");
+  window.apRepaint = () => { closePop(); paint(); };
   window.tpApi = {
     isSpawn: n => RULES[n]?.list === "Random Spawn",
     spawn: () => spawns.find(r => ruleOn(r.name))?.name || "",

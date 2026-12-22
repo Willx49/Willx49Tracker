@@ -90,7 +90,7 @@
 
   // Maïamaïs, fantômes et mini-jeux se masquent selon les réglages de la partie
   LBWRMAP.points.forEach(p => { p.all = p.checks; });
-  const shownCheck = k => !LBWRMAP.cats[k] || prefs.show[LBWRMAP.cats[k]];
+  const shownCheck = k => (!LBWRMAP.cats[k] || prefs.show[LBWRMAP.cats[k]]) && window.apSeed?.has(k) !== false;
   let ALL = [], tabChecks = [];
   function applyFilter() {
     LBWRMAP.points.forEach(p => { p.checks = p.all.filter(shownCheck); });
@@ -178,6 +178,7 @@
 
   document.addEventListener("click", closePop);
   window.lbwrPaint = paint;
+  window.apRepaint = () => { closePop(); applyFilter(); paint(); };
 
   // ----- Taille et place de la carte, réglées à part du reste du tracker -----
   const section = document.getElementById("map"), button = document.getElementById("togglemap");

@@ -359,6 +359,7 @@
     items: c => setEngine(engineItems(c, table)),
     checks: list => takeSections(keys(list)),
     paint: () => changed(),
+    keys: list => keys(list).filter(Boolean),
   });
 
   // ---------- ALTTPR en Keysanity : la carte découpe certains donjons en plusieurs zones ----------
@@ -382,15 +383,42 @@
     "Thieves Town/Back": ["Thieves' Town - Attic", "Thieves' Town - Blind's Cell", "Thieves' Town - Big Chest", "Thieves' Town - Boss"],
   };
 
+  // cases de la carte -> noms Archipelago, selon le mode choisi sur la carte
+  function lttpSections() {
+    let mode = "standard";
+    try { mode = JSON.parse(localStorage.getItem("willxtracker.alttp.map")).mode || mode; } catch {}
+    const table = { ...T.alttpr, "Agahnim/Coffres": [...aginahFront, ...aginahBack],
+      ...(mode.includes("keysanity") ? LTTP_KEYSANITY : {}) };
+    return Object.entries(table).map(([key, base]) => [key, [...new Set(/\/(Dungeon|Escape)$/.test(key) ? base.concat(Object.entries(table)
+      .filter(([k]) => k.split("/")[0] === key.split("/")[0]).flatMap(([, l]) => l).filter(x => / - Boss$/.test(x))) : base)]]);
+  }
+  const ootKeys = list => game === "Ship of Harkinian" ? sohChecks(list) : list.map(l => l.name);
+  const tpKey = name => {
+    const [point, check] = T.tpr[name] || [];
+    const p = TPDATA.points.find(x => x.name === point && x.checks.some(k => k.n === check));
+    const k = p?.checks.find(x => x.n === check);
+    return k ? (k.g ? `g:${k.g}` : `${p.id}:${k.id}`) : undefined;
+  };
+  function ssKeys(list) {
+    const ids = new Map(SSDATA.checks.map(k => [N(k.n), k.id]));
+    return list.map(l => {
+      const m = l.name.match(/^Batreaux's House - (.+)$/);
+      return ids.get(N(m && BATREAUX[m[1]] ? `Batreaux's House - ${BATREAUX[m[1]]}` : l.name));
+    }).filter(id => id !== undefined);
+  }
+  const wwKeys = list => list.flatMap(l => (T.wwr[l.id] || []).map(path => path.slice(1)));
+
   // ---------- un adaptateur par page ----------
+  // keys(liste de checks) -> cases de la carte : sert à ne montrer que les checks de la seed (ap_seed.js)
   const ADAPTERS = {
     ootr: () => ({ games: ["Ocarina of Time", "Ship of Harkinian"],
       items: c => setCells(ootItems(game === "Ship of Harkinian" ? sohCounts(c) : c, false)),
       checks: list => {
         const done = (state.ootr_done ||= {});
-        (game === "Ship of Harkinian" ? sohChecks(list) : list.map(l => l.name)).forEach(n => { done[n] = 1; });
+        ootKeys(list).forEach(n => { done[n] = 1; });
         save();
-      } }),
+      },
+      keys: ootKeys }),
     ootrr: () => ({ games: null, like: /ocarina|oot/i, slotData: true,
       rewardKey: (team, slot) => `ootrr_rewards_${team}_${slot}`,
       rewards: owned => setCells(Object.fromEntries(Object.entries({
@@ -421,7 +449,8 @@
         if (s.open_door_of_time === true || s.skip_child_zelda === true) out.push(...Object.values(D.startSection));
         if ((s.skip_cutscenes === "safe" || (s.shuffle_rewards && s.shuffle_rewards !== "vanilla")) && D.bossSection["Links Pocket"]) out.push(D.bossSection["Links Pocket"]);
         M.markDone(out);
-      } }),
+      },
+      keys: list => list.map(l => OOTRRDATA.ap[l.id]).filter(i => i !== undefined) }),
     alttpr: () => ({ games: ["A Link to the Past"], items: c => setCells(lttpItems(c)),
       paint: () => window.mapRefresh?.(),
       // Agahnim, cristaux, pendentifs et clés des pots ne passent pas par Archipelago : on les lit dans le jeu (SNI)
@@ -434,11 +463,7 @@
         const seen = new Set(list.map(l => l.name)), done = (state.map_done ||= {});
         let mode = "standard";
         try { mode = JSON.parse(localStorage.getItem("willxtracker.alttp.map")).mode || mode; } catch {}
-        const table = { ...T.alttpr, "Agahnim/Coffres": [...aginahFront, ...aginahBack],
-          ...(mode.includes("keysanity") ? LTTP_KEYSANITY : {}) };
-        for (const [key, base] of Object.entries(table)) {
-          const names = [...new Set(/\/(Dungeon|Escape)$/.test(key) ? base.concat(Object.entries(table)
-            .filter(([k]) => k.split("/")[0] === key.split("/")[0]).flatMap(([, l]) => l).filter(x => / - Boss$/.test(x))) : base)];
+        for (const [key, names] of lttpSections()) {
           const node = MAPDATA[mode]?.[key.split("/")[0]];
           const section = node?.sections.find(s => s.name === key.split("/")[1]);
           const n = names.filter(x => seen.has(x)).length;
@@ -447,28 +472,25 @@
           if (v) done[key] = v;
         }
         save();
+      },
+      keys: list => {
+        const seen = new Set(list.map(l => l.name));
+        return lttpSections().flatMap(([key, names]) => Array(names.filter(x => seen.has(x)).length).fill(key));
       } }),
     tpr: () => ({ games: ["Twilight Princess"], items: c => setCells(namedItems(c, TP_ALIAS)),
       checks: list => {
         const done = (state.tp_done ||= {});
-        for (const l of list) {
-          const [point, name] = T.tpr[l.name] || [];
-          const p = TPDATA.points.find(x => x.name === point && x.checks.some(k => k.n === name));
-          const k = p?.checks.find(x => x.n === name);
-          if (k) done[k.g ? `g:${k.g}` : `${p.id}:${k.id}`] = 1;
-        }
+        for (const l of list) { const k = tpKey(l.name); if (k) done[k] = 1; }
         save();
-      } }),
+      },
+      keys: list => list.map(l => tpKey(l.name)).filter(Boolean) }),
     ss: () => ({ games: ["Skyward Sword"], items: c => setCells(namedItems(c, SS_ALIAS)),
       checks: list => {
-        const done = (state.checked ||= {}), ids = new Map(SSDATA.checks.map(k => [N(k.n), k.id]));
-        for (const l of list) {
-          const m = l.name.match(/^Batreaux's House - (.+)$/);
-          const id = ids.get(N(m && BATREAUX[m[1]] ? `Batreaux's House - ${BATREAUX[m[1]]}` : l.name));
-          if (id !== undefined) done[id] = 1;
-        }
+        const done = (state.checked ||= {});
+        for (const id of ssKeys(list)) done[id] = 1;
         save(); window.ssRefresh?.();
-      } }),
+      },
+      keys: ssKeys }),
     z1r: () => ({ games: ["The Legend of Zelda"], items: c => setCells(z1Items(c)), checks: () => {}, noChecks: true }),
     wwr: () => ({ games: ["The Wind Waker"], byId: true,
       items: (c, ids) => {
@@ -481,10 +503,11 @@
       },
       checks: list => {
         const done = (state.ww_done ||= {}), nodes = new Map(WWDATA.nodes.filter(n => n.k).map(n => [n.k, n])), count = {};
-        for (const l of list) for (const path of T.wwr[l.id] || []) { const k = path.slice(1); count[k] = (count[k] || 0) + 1; }
+        for (const k of wwKeys(list)) count[k] = (count[k] || 0) + 1;
         for (const [k, n] of Object.entries(count)) if (nodes.has(k)) done[k] = Math.max(done[k] || 0, Math.min(n, nodes.get(k).c || 1));
         save();
-      } }),
+      },
+      keys: wwKeys }),
     tmcr: () => ({ games: ["The Minish Cap"], byId: true,
       // la carte suit la seed : seulement les checks que le serveur connaît
       ready: (names, ids) => window.tmSeed?.(T.tmcr, ids),
@@ -527,7 +550,8 @@
       checks: list => {
         for (const l of list) { const id = ladxCheck(l.id); if (id) S.checked[id] = true; }
         save(); update(true);
-      } }),
+      },
+      keys: list => list.map(l => ladxCheck(l.id)).filter(Boolean) }),
     z2r: () => engine("Zelda II The Adventure of Link", {}, list => list.map(l => l.name)),
     oosr: () => engine("The Legend of Zelda - Oracle of Seasons", OOS_ALIAS, list => {
       const names = sectionByName();
@@ -638,6 +662,13 @@
   }
   const send = packet => socket?.send(JSON.stringify([packet]));
   function refuse(message) { stop(); status("Archipelago : refusé", "err", message); panel.style.display = "flex"; }
+  let seed = null;   // locations de la seed (faites + à faire)
+  function reseed() {
+    if (!adapter.keys || !seed || !locName) return;
+    const loc = ids => ids.map(id => ({ id: +id, name: locName[id] || "" }));
+    window.apSeedSet(adapter.keys(loc(Object.keys(locName))), adapter.keys(loc(seed)));
+  }
+  window.apReseed = reseed;
   function handle(p) {
     if (p.cmd === "RoomInfo") {
       itemName = locName = null; received = []; checked = new Set(); last = "";
@@ -667,6 +698,8 @@
       panel.style.display = "none";
       const all = [...checked, ...missing];
       adapter.ready?.(all.map(id => locName[id] || ""), all);
+      seed = all;
+      reseed();
       apply();
       // OOTRR : les pierres et médaillons ne sont pas des objets d'Archipelago ; le client du jeu les publie
       // dans le stockage de la salle (clé ootrr_rewards_<équipe>_<slot>), départ compris
@@ -692,6 +725,8 @@
     prefs.on = false; keep(); close();
     window.apLive = window.apKeyDrops = false;
     adapter.leave?.();
+    seed = null;
+    window.apSeedSet?.(null);
     status("Archipelago : OFF", "off");
   }
 

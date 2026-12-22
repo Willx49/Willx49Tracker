@@ -38,7 +38,9 @@
     box.appendChild(el);
     els.push({ p, sp, el, m });
   }));
-  const shownSections = p => p.sections.filter(s => E.visible(s));
+  const shownSections = p => p.sections.filter(s => window.apSeed?.has(s.key) ?? E.visible(s));
+  // un check de la seed reste visible même si les options du tracker cachent son point
+  const spotShown = (p, sp) => E.spotShown(sp) || (!p.spots.some(E.spotShown) && p.sections.some(s => window.apSeed?.has(s.key)));
   const COLOR = ["no", "look", "seq", "yes"];
   function pointColor(list) {
     const rest = list.filter(E.left).map(E.levelOf);
@@ -87,7 +89,7 @@
     let can = 0, rest = 0;
     const counted = new Set();
     els.forEach(({ p, sp, el, m }) => {
-      const shown = E.spotShown(sp), list = shown ? shownSections(p) : [];
+      const shown = spotShown(p, sp), list = shown ? shownSections(p) : [];
       list.forEach(s => {
         if (counted.has(s.key)) return;
         counted.add(s.key);
@@ -112,6 +114,7 @@
     drawPop();
   }
   window.paintMap = paint;
+  window.apRepaint = () => { closePop(); paint(); };
 
   // ----- Contrôles de la carte -----
   $("mz").onclick = () => { S.zoom = Math.max(.4, S.zoom - .15); save(); paint(); };

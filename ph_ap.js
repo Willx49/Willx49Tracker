@@ -178,6 +178,8 @@
       received = []; last = {}; slot = p.slot_data || {};
       window.phLogic?.slot(p.slot_data);
       applyChecks(p.checked_locations);
+      window.apSeedSet(Object.values(locName),
+        [...p.checked_locations || [], ...p.missing_locations || []].map(id => locName[id]).filter(Boolean));
       status("Archipelago : connecté", "ok", "Connecté. Les checks et les objets se cochent tout seuls.");
       panel.style.display = "none";
     } else if (p.cmd === "ReceivedItems") {
@@ -190,6 +192,7 @@
     }
   }
   function stop() {
+    window.apSeedSet(null);
     window.phLogic?.received(null);
     prefs.on = false; keep(); close();
     status("Archipelago : OFF", "off");

@@ -198,6 +198,8 @@
       window.lbwrLogic?.slot(slot);
       applyChecks(p.checked_locations);
       apply();
+      window.apSeedSet(Object.values(LOCATIONS).flat(),
+        [...p.checked_locations || [], ...p.missing_locations || []].flatMap(id => LOCATIONS[id - base] || []));
       status("Archipelago : connecté", "ok", "Connecté. Les checks et les objets se cochent tout seuls.");
       panel.style.display = "none";
     } else if (p.cmd === "ReceivedItems") {
@@ -214,6 +216,7 @@
     }
   }
   function stop() {
+    window.apSeedSet(null);
     prefs.on = false; keep(); close();
     status("Archipelago : OFF", "off");
   }
