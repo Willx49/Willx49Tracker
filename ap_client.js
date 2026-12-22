@@ -558,17 +558,6 @@
           if (locations.some(id => taken.has(id))) put(boss, 1);
         const sections = new Map(TMDATA.points.flatMap(p => p.sections.map(s => [s.key, s])));
         for (const l of list) for (const path of T.tmcr[l.id] || []) count[path] = (count[path] || 0) + 1;
-        // fusions dorées : Archipelago ne les signale pas, mais un check situé derrière prouve qu'elles sont faites
-        const reached = (from, to) => list.some(l => l.id >= from && l.id <= to);
-        for (const [open, keys] of [
-          [reached(6029333, 6029334), ["@Veil Falls - Source of the Flow Cave/Fusion"]],   // coffres de la grotte
-          [reached(6029303, 6029313) || reached(6029424, 6029474), ["@Castor Wilds - Fusions/Fusions"]],   // Wind Ruins, Fortress
-          [reached(6029374, 6029383) || reached(6029517, 6029540),   // Wind Tribe, Palace : les 5 fusions des nuages
-            ["Top Left", "Top Right", "Bottom Left", "Bottom Right", "Central"].map(n => `@Clouds - ${n} Fusion/Fusion`)],
-        ]) if (open) for (const key of keys) {
-          const s = sections.get(key);
-          if (s) done[s.key] = s.count ?? 1;
-        }
         for (const [path, n] of Object.entries(count)) {
           const s = sections.get(path) || sections.get(path.slice(1));
           if (!s) continue;
