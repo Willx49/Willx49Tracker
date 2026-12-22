@@ -781,5 +781,5 @@
   window.apResync = () => { last = ""; apply(true); };   // bouton « Resynchroniser » de la carte OOTRR
   window.apFeed = packets => packets.forEach(handle);   // pour les essais
   status("Archipelago : OFF", "off");
-  if (prefs.on && prefs.server && prefs.name) connect();
+  if (!window.raceMode && prefs.on && prefs.server && prefs.name) connect();
 })();

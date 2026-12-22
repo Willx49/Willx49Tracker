@@ -199,5 +199,5 @@
   $("#apclose").addEventListener("click", () => { panel.style.display = "none"; });
 
   status("Archipelago : OFF", "off");
-  if (prefs.on && prefs.server && prefs.name) connect();
+  if (!window.raceMode && prefs.on && prefs.server && prefs.name) connect();
 })();

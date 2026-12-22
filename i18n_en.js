@@ -1,5 +1,8 @@
 // WillxTracker : traductions français -> anglais (utilisé par i18n.js).
 window.WT_EN = {
+"Êtes-vous sûr de vouloir enlever le Race mode ?": "Are you sure you want to turn off Race mode?",
+"Race mode activé : l'auto-tracking est bloqué": "Race mode on: auto-tracking is blocked",
+"Race mode : bloque l'auto-tracking": "Race mode: blocks auto-tracking",
 "Agahnim/Coffres": "Agahnim/Chests",
 "Coffres": "Chests",
 "Carte": "Map",

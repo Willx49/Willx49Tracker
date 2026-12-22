@@ -142,6 +142,7 @@
 </style>
 </head>
 <body>
+<script src="race_mode.js"></script>
 <div id="app">
   <header>
     <span title="clic gauche +, clic droit −"><button id="home" title="Revenir au choix du jeu" onclick="location.href='index.html'">◀ Autre tracker</button> <b>WillxTracker</b> · OOTR</span>
@@ -974,7 +975,7 @@ function setAuto(on) {
   else autoStatus("Auto-tracking : OFF", "off", "Auto-tracking (script Lua) : clic pour activer");
 }
 autoBtn.addEventListener("click", () => setAuto(!AUTO.on));
-setAuto(localStorage.getItem(AUTO_PREF) === "1");
+if (!window.raceMode) setAuto(localStorage.getItem(AUTO_PREF) === "1");
 
 // Reset
 document.getElementById("reset").addEventListener("click", () => {
