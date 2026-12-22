@@ -512,6 +512,20 @@
       // la carte suit la seed : seulement les checks que le serveur connaît
       ready: (names, ids) => window.tmSeed?.(T.tmcr, ids),
       leave: () => window.tmSeed?.(null),
+      // le client TMC publie les fusions dorées et les boss vaincus dans le stockage de la salle (tmc_<nom>_<équipe>_<slot>)
+      events: [..."dws cof fow tod pow dhc".split(" ").map(d => "dungeon_" + d), ..."123456789".split("").map(n => "fuse_0" + n)],
+      event: (name, all) => {
+        if (name.startsWith("dungeon_")) put(name.slice(8), 1);
+        else {
+          const done = (state.tm_done ||= {}), n = +name.slice(5);
+          // 1 à 5 : les nuages ; 6 à 8 : les statues de Castor Wilds (une seule case) ; 9 : la porte de Veil Falls
+          const key = n <= 5 ? `@Clouds - ${["Top Right", "Bottom Left", "Top Left", "Central", "Bottom Right"][n - 1]} Fusion/Fusion`
+            : n <= 8 ? "@Castor Wilds - Fusions/Fusions" : "@Veil Falls - Source of the Flow Cave/Fusion";
+          const count = n >= 6 && n <= 8 ? ["fuse_06", "fuse_07", "fuse_08"].filter(x => all.has(x)).length : 1;
+          done[key] = Math.max(done[key] || 0, count);
+        }
+        save(); refreshAll();
+      },
       items: (c, ids) => {
         const raise = (id, v) => {
           if (id === "hearts" || !ITEMS[id]) return;   // les coeurs sont calculés à part
@@ -686,6 +700,7 @@
   }
   const send = packet => socket?.send(JSON.stringify([packet]));
   function refuse(message) { stop(); status("Archipelago : refusé", "err", message); panel.style.display = "flex"; }
+  let happened = new Set();   // événements du jeu lus dans le stockage de la salle
   let seed = null;   // locations de la seed (faites + à faire)
   function reseed() {
     if (!adapter.keys || !seed || !locName) return;
@@ -727,11 +742,22 @@
       apply();
       // OOTRR : les pierres et médaillons ne sont pas des objets d'Archipelago ; le client du jeu les publie
       // dans le stockage de la salle (clé ootrr_rewards_<équipe>_<slot>), départ compris
+      if (adapter.events) {
+        happened = new Set();
+        const keys = adapter.events.map(n => `tmc_${n}_${team}_${slot}`);
+        send({ cmd: "Get", keys });
+        send({ cmd: "SetNotify", keys });
+      }
       if (adapter.rewardKey) {
         const key = adapter.rewardKey(team, slot);
         send({ cmd: "Get", keys: [key] });
         send({ cmd: "SetNotify", keys: [key] });
       }
+    } else if ((p.cmd === "Retrieved" || p.cmd === "SetReply") && adapter.events) {
+      const values = p.cmd === "Retrieved" ? p.keys || {} : { [p.key]: p.value };
+      const names = adapter.events.filter(n => values[`tmc_${n}_${team}_${slot}`]);
+      names.forEach(n => happened.add(n));
+      names.forEach(n => adapter.event(n, happened));
     } else if ((p.cmd === "Retrieved" || p.cmd === "SetReply") && adapter.rewards) {
       const value = p.cmd === "Retrieved" ? Object.values(p.keys || {})[0] : p.value;
       if (value && typeof value === "object") adapter.rewards(value);
