@@ -525,6 +525,9 @@
           else if (codes().progressiveitems > 0) raise("sword0", v);
           else ["smithsword", "greensword", "redsword", "bluesword", "foursword"].slice(0, v).forEach(id => raise(id, 1));
         }
+        // « Progressive Bow / Boomerang / Shield » : le niveau est le nombre d'exemplaires reçus
+        for (const [num, code] of [[2304, "bow"], [2816, "boomerang"], [3328, "shield"]])
+          raise(ITEMS[code] ? code : BYCODE[code], ids.filter(i => i === num).length);
         // nombre de coeurs : 3 au départ, +1 par Heart Container, +1 par 4 Heart Pieces (la case 0 = 1 coeur).
         // Valeur exacte, pour corriger aussi un nombre trop haut.
         put("hearts", Math.min(maxOf(ITEMS.hearts), 2 + has(c, "Heart Container") + Math.floor(has(c, "Heart Piece") / 4)));
@@ -532,6 +535,11 @@
       },
       checks: list => {
         const done = (state.tm_done ||= {}), count = {};
+        // boss vaincu : son Heart Container ou la récompense du donjon a été pris
+        const taken = new Set(list.map(l => l.id));
+        for (const [boss, ...locations] of [["dws", 6029400, 6029401], ["cof", 6029421, 6029422], ["fow", 6029473, 6029474],
+          ["tod", 6029515, 6029516], ["pow", 6029539, 6029540]])
+          if (locations.some(id => taken.has(id))) put(boss, 1);
         const sections = new Map(TMDATA.points.flatMap(p => p.sections.map(s => [s.key, s])));
         for (const l of list) for (const path of T.tmcr[l.id] || []) count[path] = (count[path] || 0) + 1;
         for (const [path, n] of Object.entries(count)) {

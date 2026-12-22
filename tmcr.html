@@ -229,7 +229,7 @@ function maxCount(d) {
 }
 const maxOf = d => d.k === "c" ? maxCount(d) : d.k === "p" ? (d.off ? d.stages.length : d.stages.length - 1) : 1;
 const initOf = d => d.k === "p" ? (d.off ? (d.on ? d.init + 1 : 0) : d.init) : d.k === "c" ? d.init : (d.on ? 1 : 0);
-const get = id => state[id] ?? initOf(ITEMS[id]);
+const get = id => { const v = state[id] ?? initOf(ITEMS[id]); return ITEMS[id].k === "p" ? Math.min(v, maxOf(ITEMS[id])) : v; };
 const put = (id, v) => { if (v === initOf(ITEMS[id])) delete state[id]; else state[id] = v; };
 
 // ----- codes fournis par les objets (ce que la logique du paquet lit) -----
