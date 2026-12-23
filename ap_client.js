@@ -280,6 +280,15 @@
   ]);
 
   // Twilight Princess : « Settings » de la seed (noms d'options d'Archipelago) -> options et règles de la carte
+  // checks sans rien de la seed : exclus par le monde (catégorie laissée vanilla) et Poe vanilla.
+  // Les Poe vanilla restent affichés s'il faut des âmes pour le château ou sa grosse clé.
+  function tpVanilla(l, data) {
+    if (data?.LocationClassification?.[l.id] === "Excluded") return true;
+    const S = data?.Settings || {}, v = k => String(S[k] ?? "").toLowerCase().replace(/[^a-z]/g, "");
+    return v("Poes Shuffled") === "no" && /\bPoe$|\bPoe (Above|Behind|Among)\b/.test(l.name)
+      && v("Castle Requirements") !== "poesouls" && v("Castle Big Key Requirements") !== "poesouls";
+  }
+
   function tpSettings(S) {
     if (!S) return;
     const v = k => String(S[k] ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -515,6 +524,7 @@
     tpr: () => ({ games: ["Twilight Princess"], slotData: true,
       // les réglages de la seed, envoyés par le serveur, remplacent ceux de la carte
       ready: () => tpSettings(slotData?.Settings),
+      skip: l => tpVanilla(l, slotData),
       items: c => {
         state.tp_shards = has(c, "Progressive Mirror Shard");   // comptés par la logique (Palais, château)
         state.tp_fused = has(c, "Progressive Fused Shadow");
@@ -745,7 +755,7 @@
   function reseed() {
     if (!adapter.keys || !seed || !locName) return;
     const loc = ids => ids.map(id => ({ id: +id, name: locName[id] || "" }));
-    window.apSeedSet(adapter.keys(loc(Object.keys(locName))), adapter.keys(loc(seed)));
+    window.apSeedSet(adapter.keys(loc(Object.keys(locName))), adapter.keys(loc(seed).filter(l => !adapter.skip?.(l))));
   }
   window.apReseed = reseed;
   function handle(p) {
