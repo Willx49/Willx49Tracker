@@ -595,7 +595,7 @@ function importGomode(file) {
   const reader = new FileReader();
   reader.onload = () => {
     const store = url => {
-      try { localStorage.setItem(GO_CUSTOM, url); } catch { alert("Image trop lourde : choisis-en une plus petite."); return; }
+      try { localStorage.setItem(GO_CUSTOM, url); } catch { tell("Image trop lourde : choisis-en une plus petite."); return; }
       applyGomode("custom"); renderPanel();
     };
     if (file.type === "image/gif") return store(reader.result);
@@ -606,7 +606,7 @@ function importGomode(file) {
       c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
       store(c.toDataURL("image/png"));
     };
-    im.onerror = () => alert("Ce fichier n'est pas une image lisible.");
+    im.onerror = () => tell("Ce fichier n'est pas une image lisible.");
     im.src = reader.result;
   };
   reader.readAsDataURL(file);
@@ -866,8 +866,8 @@ lockBtn.addEventListener("click", () => applyLock(document.body.classList.contai
 resetOrderBtn.addEventListener("click", () => { order = [...SECTION_IDS]; sides = []; localStorage.setItem(SIDES_PREF, "[]"); applyOrder(); });
 
 // Reset
-document.getElementById("reset").addEventListener("click", () => {
-  if (!confirm("Tout réinitialiser ?")) return;
+document.getElementById("reset").addEventListener("click", async () => {
+  if (!await askConfirm("Tout réinitialiser ?")) return;
   state = {}; window.applyStartingItems?.(); save(); location.reload();
 });
 </script>
@@ -1029,13 +1029,13 @@ document.getElementById("reset").addEventListener("click", () => {
     back.hidden = !hidden.length;
   }
   const keepHidden = () => { localStorage.setItem(HIDDEN, JSON.stringify(hidden)); drawPresets(); };
-  del.addEventListener("click", () => {
+  del.addEventListener("click", async () => {
     const name = sel.options[sel.selectedIndex]?.text;
     if (sel.value.startsWith("mine:")) {
-      if (!confirm(`Supprimer ton preset « ${name} » ?\nIl ne pourra pas être récupéré.`)) return;
+      if (!await askConfirm(`Supprimer ton preset « ${name} » ?\nIl ne pourra pas être récupéré.`)) return;
       delete mine[name]; delete cfg.mine; saveCfg(); keepMine(); drawPresets(); return;
     }
-    if (!sel.value || !confirm(`Enlever « ${name} » de la liste ? Le bouton ↺ le remettra.`)) return;
+    if (!sel.value || !await askConfirm(`Enlever « ${name} » de la liste ? Le bouton ↺ le remettra.`)) return;
     hidden.push(name);
     keepHidden();
   });
@@ -1062,11 +1062,11 @@ document.getElementById("reset").addEventListener("click", () => {
     Object.assign(cfg, mine[name], { mine: name });
     saveCfg(); applyStartingItems(); save(); location.reload();
   });
-  box.querySelector(".keep").addEventListener("click", () => {
+  box.querySelector(".keep").addEventListener("click", async () => {
     const field = box.querySelector(".name"), name = field.value.trim();
     if (!name) return field.focus();
-    if (name in SSOPT.presets) return alert("Ce nom est déjà un preset officiel.");
-    if (mine[name] && !confirm(`Remplacer le preset « ${name} » ?`)) return;
+    if (name in SSOPT.presets) return tell("Ce nom est déjà un preset officiel.");
+    if (mine[name] && !await askConfirm(`Remplacer le preset « ${name} » ?`)) return;
     mine[name] = Object.fromEntries(KEPT.filter(k => k in cfg).map(k => [k, cfg[k]]));
     cfg.mine = name;
     saveCfg(); keepMine(); field.value = ""; drawPresets();

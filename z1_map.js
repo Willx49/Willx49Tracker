@@ -239,7 +239,7 @@
     count();
   }
 
-  view.addEventListener("click", e => {
+  view.addEventListener("click", async e => {
     const b = e.target.closest("button");
     if (!b || b.closest("#world, #dungeon")) return;
     e.stopPropagation(); closePop();
@@ -251,7 +251,7 @@
     }
     else if (b.id === "mirror") { prefs.mirrored = !prefs.mirrored; buildWorld(); }
     else if (b.id === "clearlevel") {
-      if (!confirm(`Effacer la carte du niveau ${prefs.level} ?`)) return;
+      if (!await askConfirm(`Effacer la carte du niveau ${prefs.level} ?`)) return;
       delete (state.map_levels || {})[prefs.level]; save(); buildDungeon();
     }
     else return;   // taille et cadenas : traités plus bas

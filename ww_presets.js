@@ -116,14 +116,14 @@
   async function applyString(text, name) {
     let read;
     try { read = await readString(text); }
-    catch { return alert("Impossible de lire cette settings string (copie incomplète, ou format d'une version trop différente)."); }
-    if (read.version !== WWSTRING.version && !confirm(`Version « ${read.version} » différente de celle connue (${WWSTRING.version}).\nCertains réglages pourraient être faux. Essayer quand même ?`)) return;
+    catch { return tell("Impossible de lire cette settings string (copie incomplète, ou format d'une version trop différente)."); }
+    if (read.version !== WWSTRING.version && !await askConfirm(`Version « ${read.version} » différente de celle connue (${WWSTRING.version}).\nCertains réglages pourraient être faux. Essayer quand même ?`)) return;
     apply(fromOptions(name, read.o), warnings(read.o));
   }
 
-  function apply(p, notes = []) {
+  async function apply(p, notes = []) {
     if (p.string) return applyString(p.string, p.name);
-    if (!confirm(`Charger « ${p.name} » ?\nLes objets, les checks cochés et les entrées trouvées sont remis à zéro (les notes restent).` + (notes.length ? "\n\n• " + notes.join("\n• ") : ""))) return;
+    if (!await askConfirm(`Charger « ${p.name} » ?\nLes objets, les checks cochés et les entrées trouvées sont remis à zéro (les notes restent).` + (notes.length ? "\n\n• " + notes.join("\n• ") : ""))) return;
     Object.keys(state).forEach(k => { if (!isNote(k) && !isDisplay(k)) delete state[k]; });
     Object.entries(p.settings).forEach(([k, v]) => { state["set_" + k] = v; });
     ER.forEach(t => { if (p.er.includes(t)) state["er_on_" + t] = 1; });
@@ -195,9 +195,9 @@
       draw();
     });
     wrap.querySelector(".again").addEventListener("click", () => apply(chosen()));
-    wrap.querySelector(".del").addEventListener("click", () => {
+    wrap.querySelector(".del").addEventListener("click", async () => {
       const p = chosen(), at = mine.indexOf(p);
-      if (!confirm(at >= 0 ? `Supprimer ton preset « ${p.name} » ?\nIl ne pourra pas être récupéré.` : `Enlever le preset « ${p.name} » de la liste ?\nLe bouton ↺ le remettra.`)) return;
+      if (!await askConfirm(at >= 0 ? `Supprimer ton preset « ${p.name} » ?\nIl ne pourra pas être récupéré.` : `Enlever le preset « ${p.name} » de la liste ?\nLe bouton ↺ le remettra.`)) return;
       if (at >= 0) { mine.splice(at, 1); keepMine(); } else { hidden.push(p.name); keepHidden(); }
       draw();
     });
@@ -223,12 +223,12 @@
     add.className = "row";
     add.innerHTML = `<input maxlength="40" placeholder="Nom de mon preset" spellcheck="false"><button title="Enregistre les réglages et l'inventaire actuels">Enregistrer</button>`;
     const input = add.querySelector("input");
-    add.querySelector("button").addEventListener("click", () => {
+    add.querySelector("button").addEventListener("click", async () => {
       const name = input.value.trim();
       if (!name) return input.focus();
-      if ([...WWSTRING.presets, ...WWPRESETS].some(p => p.name === name)) return alert("Ce nom est déjà pris par un preset officiel.");
+      if ([...WWSTRING.presets, ...WWPRESETS].some(p => p.name === name)) return tell("Ce nom est déjà pris par un preset officiel.");
       const at = mine.findIndex(p => p.name === name);
-      if (at >= 0 && !confirm(`Remplacer le preset « ${name} » ?`)) return;
+      if (at >= 0 && !await askConfirm(`Remplacer le preset « ${name} » ?`)) return;
       mine.splice(at >= 0 ? at : mine.length, at >= 0 ? 1 : 0, current(name));
       state.ww_preset = name; save(); keepMine(); draw();
     });

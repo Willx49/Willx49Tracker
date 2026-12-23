@@ -750,7 +750,7 @@ function gomodeHtml() {
 function importGomode(file) {
   const reader = new FileReader();
   reader.onload = () => {
-    const store = url => { try { localStorage.setItem(GO_CUSTOM, url); } catch { alert("Image trop lourde : choisis-en une plus petite."); return; } applyGomode("custom"); renderPanel(); };
+    const store = url => { try { localStorage.setItem(GO_CUSTOM, url); } catch { tell("Image trop lourde : choisis-en une plus petite."); return; } applyGomode("custom"); renderPanel(); };
     if (file.type === "image/gif") return store(reader.result);
     const im = new Image();
     im.onload = () => {
@@ -758,7 +758,7 @@ function importGomode(file) {
       c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s));
       c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); store(c.toDataURL("image/png"));
     };
-    im.onerror = () => alert("Ce fichier n'est pas une image lisible.");
+    im.onerror = () => tell("Ce fichier n'est pas une image lisible.");
     im.src = reader.result;
   };
   reader.readAsDataURL(file);
@@ -911,8 +911,8 @@ $("mz").onclick = () => setZoom(S.zoom - .15); $("mp").onclick = () => setZoom(S
 $("np").onclick = () => { S.dot = Math.max(10, S.dot - 4); save(); paintMap(); };
 $("nm").onclick = () => { S.dot = Math.min(80, S.dot + 4); save(); paintMap(); };
 $("showdone").onchange = () => { S.hidedone = $("showdone").checked; save(); paintMap(); };
-$("reset").onclick = () => {
-  if (!confirm("Tout remettre à zéro (objets et checks cochés) ? Les réglages du seed sont gardés.")) return;
+$("reset").onclick = async () => {
+  if (!await askConfirm("Tout remettre à zéro (objets et checks cochés) ? Les réglages du seed sont gardés.")) return;
   S.inv = {}; S.checked = {}; S.ent = {}; S.keyLast = {}; full();
 };
 

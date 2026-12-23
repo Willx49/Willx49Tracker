@@ -28,9 +28,9 @@
       b.disabled = true;
       b.title = "Race mode activé : l'auto-tracking est bloqué";
     }
-    button.addEventListener("click", e => {
+    button.addEventListener("click", async e => {
       e.stopPropagation();
-      if (window.raceMode && !confirm("Êtes-vous sûr de vouloir enlever le Race mode ?")) return;
+      if (window.raceMode && !await askConfirm("Êtes-vous sûr de vouloir enlever le Race mode ?")) return;
       localStorage.setItem(KEY, window.raceMode ? "0" : "1");
       location.reload();   // coupe (ou relance) proprement tout l'auto-tracking
     });

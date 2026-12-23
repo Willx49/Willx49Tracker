@@ -460,7 +460,7 @@ function gomodeHtml() {
 function importGomode(file) {   // image réduite à 128 px (les GIF sont gardés tels quels pour rester animés)
   const reader = new FileReader();
   reader.onload = () => {
-    const store = url => { try { localStorage.setItem("willxtracker.tmcr.gomodeimg", url); } catch { alert("Image trop lourde : choisis-en une plus petite."); return; } applyGomode("custom"); renderPanel(); };
+    const store = url => { try { localStorage.setItem("willxtracker.tmcr.gomodeimg", url); } catch { tell("Image trop lourde : choisis-en une plus petite."); return; } applyGomode("custom"); renderPanel(); };
     if (file.type === "image/gif") return store(reader.result);
     const im = new Image();
     im.onload = () => {
@@ -468,7 +468,7 @@ function importGomode(file) {   // image réduite à 128 px (les GIF sont gardé
       c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s));
       c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); store(c.toDataURL("image/png"));
     };
-    im.onerror = () => alert("Ce fichier n'est pas une image lisible.");
+    im.onerror = () => tell("Ce fichier n'est pas une image lisible.");
     im.src = reader.result;
   };
   reader.readAsDataURL(file);
@@ -723,8 +723,8 @@ lockBtn.addEventListener("click", () => applyLock(document.body.classList.contai
 resetOrderBtn.addEventListener("click", () => { order = [...SECTION_IDS]; sides = []; localStorage.setItem(SIDES_PREF, "[]"); applyOrder(); });
 
 // Reset
-document.getElementById("reset").addEventListener("click", () => {
-  if (!confirm("Tout réinitialiser ?")) return;
+document.getElementById("reset").addEventListener("click", async () => {
+  if (!await askConfirm("Tout réinitialiser ?")) return;
   state = {}; save(); location.reload();
 });
 </script>

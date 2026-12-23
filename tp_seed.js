@@ -222,9 +222,9 @@
     info(p && /Season 2/.test(name) ? "Season 2 : les entrées sont mélangées. Choisis-les dans le carré des donjons." : "");
   }
   $("tp-preset").addEventListener("change", e => choose(e.target.value));
-  $("tp-del").addEventListener("click", () => {
+  $("tp-del").addEventListener("click", async () => {
     const name = $("tp-preset").value, own = !!cfg.mine[name];
-    if (!name || !confirm(own ? `Supprimer ton preset « ${name} » ?` : `Enlever « ${name} » de la liste ? Le bouton ↺ le remettra.`)) return;
+    if (!name || !await askConfirm(own ? `Supprimer ton preset « ${name} » ?` : `Enlever « ${name} » de la liste ? Le bouton ↺ le remettra.`)) return;
     if (own) delete cfg.mine[name]; else cfg.hidden.push(name);
     cfg.last = "";
     keep(); drawPresets();

@@ -531,7 +531,7 @@ function importGomode(file) {
   const reader = new FileReader();
   reader.onload = () => {
     const store = url => {
-      try { localStorage.setItem(GO_CUSTOM, url); } catch { alert("Image trop lourde : choisis-en une plus petite."); return; }
+      try { localStorage.setItem(GO_CUSTOM, url); } catch { tell("Image trop lourde : choisis-en une plus petite."); return; }
       applyGomode("custom"); renderPanel();
     };
     if (file.type === "image/gif") return store(reader.result);
@@ -542,7 +542,7 @@ function importGomode(file) {
       c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
       store(c.toDataURL("image/png"));
     };
-    im.onerror = () => alert("Ce fichier n'est pas une image lisible.");
+    im.onerror = () => tell("Ce fichier n'est pas une image lisible.");
     im.src = reader.result;
   };
   reader.readAsDataURL(file);
@@ -934,8 +934,8 @@ autoBtn.addEventListener("click", () => setAuto(!AUTO.on));
 if (!window.raceMode) setAuto(localStorage.getItem(AUTO_PREF) === "1");
 
 // Reset
-document.getElementById("reset").addEventListener("click", () => {
-  if (!confirm("Tout réinitialiser ?")) return;
+document.getElementById("reset").addEventListener("click", async () => {
+  if (!await askConfirm("Tout réinitialiser ?")) return;
   state = {}; save(); location.reload();
 });
 </script>

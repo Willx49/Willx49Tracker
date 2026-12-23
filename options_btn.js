@@ -8,6 +8,50 @@
   }
 })();
 
+// WillxTracker : confirmations et messages dans la page. La boîte native garde sa taille et se retrouve coupée
+// quand la fenêtre est petite ; celle-ci rétrécit avec la fenêtre.
+//   if (!await askConfirm("…")) return;      tell("…");
+(function () {
+  const style = document.createElement("style");
+  style.textContent = `
+    dialog.wxt-ask { box-sizing: border-box; width: 320px; max-width: none; max-height: none; margin: auto; padding: 14px;
+      border: 1px solid #666; border-radius: 8px; background: #1d1d1f; color: #eee; font: 14px/1.4 "Segoe UI", sans-serif; text-align: left; }
+    dialog.wxt-ask::backdrop { background: rgba(0,0,0,.6); }
+    dialog.wxt-ask p { margin: 0 0 14px; white-space: pre-line; overflow-wrap: anywhere; }
+    dialog.wxt-ask div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+    dialog.wxt-ask button { min-width: 80px; padding: 6px 14px; border: 1px solid #666; border-radius: 5px; background: #333; color: #eee; font: inherit; cursor: pointer; }
+    dialog.wxt-ask button.ok { background: #2f6fdb; border-color: #2f6fdb; color: #fff; }`;
+  document.head.appendChild(style);
+
+  function open(message, cancel) {
+    return new Promise(done => {
+      const box = document.createElement("dialog");
+      box.className = "wxt-ask";
+      box.innerHTML = `<p></p><div>${cancel ? '<button type="button" class="no">Annuler</button>' : ""}<button type="button" class="ok">OK</button></div>`;
+      box.querySelector("p").textContent = message;
+      // taille lisible quel que soit le zoom de la page, puis réduite jusqu'à tenir dans la fenêtre
+      const fit = () => {
+        const base = 1 / (parseFloat(document.documentElement.style.zoom) || 1) / (parseFloat(document.body.style.zoom) || 1);
+        box.style.zoom = base;
+        box.style.width = Math.min(320, innerWidth - 8) + "px";   // fenêtre étroite : le texte passe à la ligne
+        const r = box.getBoundingClientRect();
+        box.style.zoom = base * Math.min(1, (innerWidth - 8) / r.width, (innerHeight - 8) / r.height);
+      };
+      const close = answer => { removeEventListener("resize", fit); box.remove(); done(answer); };
+      box.addEventListener("click", e => { e.stopPropagation(); if (e.target.tagName === "BUTTON") close(e.target.className === "ok"); });
+      box.addEventListener("cancel", e => { e.preventDefault(); close(false); });   // touche Échap
+      box.addEventListener("contextmenu", e => { e.preventDefault(); e.stopPropagation(); });
+      document.body.appendChild(box);
+      box.showModal();
+      fit();
+      addEventListener("resize", fit);
+      box.querySelector(".ok").focus();
+    });
+  }
+  window.askConfirm = message => open(message, true);
+  window.tell = message => { open(message, false); };
+})();
+
 // WillxTracker : bouton « ⚙ » pour cacher / remettre les boutons d'options de l'en-tête (gain de place).
 // Le choix est gardé pour tous les trackers.
 (function () {
