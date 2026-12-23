@@ -321,6 +321,7 @@
     if (v("Small Key Settings")) state.tp_random_key = { startwith: 2, vanilla: 1 }[v("Small Key Settings")] ?? 0;
     if (v("Big Key Settings")) state.tp_random_big_key = { startwith: 2, vanilla: 1 }[v("Big Key Settings")] ?? 0;
     rule("Open Door of Time", "Open Door of Time");
+    rule("Skull Kid Fight Skip", "Sacred Grove Entrance Requirements");
     rule("Skip Bridge Donation", "Skip Bridge Donation");
     rule("Unlock Map Regions", "Open Map");
     rule("Open Faron Woods", "Faron Woods Logic", "open");
