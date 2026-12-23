@@ -292,7 +292,7 @@
   const TP_BOSS = { Diababa: "tp_forest", Fyrus: "tp_mines", Morpheel: "tp_lakebed", Stallord: "tp_grounds",
     Blizzeta: "tp_ruins", Armogohma: "tp_time", Argorok: "tp_sky", Zant: "tp_twilight" };
 
-  function tpSettings(S) {
+  function tpSettings(S, seed) {
     if (!S) return;
     const v = k => String(S[k] ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
     const opt = (id, map, key) => { if (v(key) in map) state[id] = map[v(key)]; };
@@ -308,7 +308,9 @@
     opt("tp_close_grounds", open, "Arbiters Grounds Entrance Requirements");
     opt("tp_close_snowpeak", open, "Snowpeak Entrance Requirements");
     opt("tp_close_sky", open, "City in the Sky Entrance Requirements");
-    opt("tp_tot_0_sword", { none: 0, woodensword: 1, ordonsword: 2, mastersword: 3, lightsword: 4 }, "Temple of Time Entrance Requirements");
+    // le serveur n'envoie pas l'épée exigée au piédestal : Master Sword une fois par seed (modifiable ensuite),
+    // mieux vaut un Temple du Temps affiché fermé qu'ouvert à tort
+    if (state.tp_tot_seed !== String(seed)) { state.tp_tot_0_sword = 3; state.tp_tot_seed = String(seed); }
     opt("tp_palace_open", { open: 0, fusedshadows: 1, mirrorshards: 2, vanilla: 2 }, "Palace of Twilight Requirements");
     opt("tp_castle_open", { open: 0, fusedshadows: 1, mirrorshards: 2, dungeons: 3, vanilla: 4, poesouls: 5, hearts: 6 }, "Castle Requirements");
     opt("tp_castle_bk_reachable", { none: 0, fusedshadows: 1, mirrorshards: 2, dungeons: 3, poesouls: 4, hearts: 5 }, "Castle Big Key Requirements");
@@ -526,7 +528,7 @@
       } }),
     tpr: () => ({ games: ["Twilight Princess"], slotData: true,
       // les réglages de la seed, envoyés par le serveur, remplacent ceux de la carte
-      ready: () => tpSettings(slotData?.Settings),
+      ready: () => tpSettings(slotData?.Settings, slotData?.SeedID),
       skip: l => tpVanilla(l, slotData),
       // les odeurs et les boss vaincus ne sont pas des objets : le client du jeu les publie dans le stockage de la salle
       events: ["Medicine Scent", "ReekFish Scent", "Poe Scent", ...Object.keys(TP_BOSS).map(b => `${b} Defeated`)],
