@@ -62,6 +62,8 @@
   #keys      { background-image: var(--weave), linear-gradient(var(--keys-a), var(--keys-b)); }
   .cell { position: relative; width: var(--cell); height: var(--cell); border-radius: 6px; background: var(--cell-bg); box-shadow: inset 0 0 0 1px var(--cell-ring); cursor: pointer; display: flex; align-items: center; justify-content: center; }
   .cell:hover { background: var(--cell-hover); }
+  .cell .given { display: none; position: absolute; left: -3px; top: -4px; width: 46%; pointer-events: none; filter: drop-shadow(0 1px 2px #000); }
+  .cell.isgiven .given { display: block; }
   .cell img { width: 92%; height: 92%; object-fit: contain; pointer-events: none; transition: filter .15s; }
   .cell.off img { filter: grayscale(1) brightness(.35) contrast(.9); }
   .cell.gold img { filter: drop-shadow(0 0 5px #ffd54a) saturate(1.3); }
@@ -213,7 +215,7 @@ const TEMPLES = [""];
 const KEY = "willxtracker.tp.v1";
 let state = {};
 try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { state = {}; }
-const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+const save = () => { localStorage.setItem(KEY, JSON.stringify(state)); window.paintGiven?.(); };
 const get = id => state[id] || 0;
 
 function step(id, max, dir) {
@@ -223,6 +225,18 @@ function step(id, max, dir) {
 }
 
 const CELLS = {};   // id -> { def, max, update }
+
+// insecte donné à Agitha = sa récompense est cochée sur la carte : un papillon sur la case de l'insecte
+const AGITHA = {};   // id de l'insecte -> case de la récompense
+TPDATA.points.forEach(p => p.checks.forEach(c => {
+  const m = /^Agitha (Male|Female) (.+) Reward$/.exec(c.n);
+  if (m) AGITHA[`tp_${m[2].toLowerCase().replace(/ /g, "_")}_${m[1].toLowerCase()}`] = c.g ? `g:${c.g}` : `${p.id}:${c.id}`;
+}));
+const given = id => !!state.tp_done?.[AGITHA[id]];
+const BUTTERFLY = '<svg class="given" viewBox="0 0 24 20" aria-hidden="true"><g fill="#f0609a" stroke="#4a1230" stroke-width="1.2" stroke-linejoin="round">'
+  + '<path d="M11 9C8 2 2 0 1 3s2 8 10 7z"/><path d="M13 9c3-7 9-9 10-6s-2 8-10 7z"/><path d="M11 11c-5 0-8 3-6 6s5 0 6-5z"/><path d="M13 11c5 0 8 3 6 6s-5 0-6-5z"/></g>'
+  + '<g fill="#ffd3e4"><circle cx="5" cy="5" r="1.4"/><circle cx="19" cy="5" r="1.4"/></g><path d="M12 7v10M12 7L9.5 3M12 7l2.5-4" stroke="#4a1230" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>';
+window.paintGiven = () => Object.keys(AGITHA).forEach(id => CELLS[id]?.el.classList.toggle("isgiven", given(id)));
 
 // ---------- Rendu ----------
 function makeCell(def, render) {
@@ -261,7 +275,12 @@ function makeCell(def, render) {
   if (def.wide) el.classList.add("wide");
   // Maj + clic = ±10 (compteur large), sans boucler
   const jump = d => { state[def.id] = Math.max(0, Math.min(max, get(def.id) + d)); save(); update(); };
-  el.addEventListener("click", e => { if (def.wide && e.shiftKey) jump(+10); else { step(def.id, max, +1); update(); } });
+  el.addEventListener("click", e => {
+    if (def.wide && e.shiftKey) return jump(+10);
+    step(def.id, max, +1);
+    if (AGITHA[def.id] && !get(def.id) && given(def.id)) { delete state.tp_done[AGITHA[def.id]]; save(); window.tpApi?.refresh(); }   // insecte retiré
+    update();
+  });
   if (def.caption) {
     el.classList.add("cap");
     const cap = document.createElement("span");
@@ -286,6 +305,16 @@ function makeCell(def, render) {
     const turn = d => { state[def.id + "_rw"] = (get(def.id + "_rw") + d + 3) % 3; save(); update(); };
     el.addEventListener("contextmenu", e => { e.preventDefault(); turn(+1); });
     el.addEventListener("wheel", e => { e.preventDefault(); turn(e.deltaY < 0 ? +1 : -1); }, { passive: false });
+  } else if (AGITHA[def.id]) {
+    // clic droit : insecte donné à Agitha (coche aussi sa récompense sur la carte)
+    el.insertAdjacentHTML("beforeend", BUTTERFLY);
+    el.addEventListener("contextmenu", e => {
+      e.preventDefault();
+      const done = (state.tp_done ||= {});
+      if (given(def.id)) delete done[AGITHA[def.id]];
+      else { done[AGITHA[def.id]] = 1; state[def.id] = 1; }
+      save(); update(); window.tpApi?.refresh();
+    });
   } else if (def.checkable) {
     // Clic droit = crochet « j'ai été chercher ce chant » (indépendant du clic gauche)
     const k = "chk_" + def.id;
@@ -300,7 +329,8 @@ function makeCell(def, render) {
   el.addEventListener("contextmenu", e => { e.preventDefault(); if (def.wide && e.shiftKey) jump(-10); else { step(def.id, max, -1); update(); } });
   el.addEventListener("wheel", e => { if (el.closest("#keys, #bugs, #portals") || (def.type !== "count" && el.closest("#items"))) return; e.preventDefault(); step(def.id, max, e.deltaY < 0 ? +1 : -1); update(); }, { passive: false });
   }
-  CELLS[def.id] = { def, max, update };
+  CELLS[def.id] = { def, max, update, el };
+  if (AGITHA[def.id]) el.classList.toggle("isgiven", given(def.id));
   update();
   return el;
 }
