@@ -175,7 +175,7 @@
 <div id="app">
   <header>
     <span title="clic gauche +, clic droit −"><button id="home" title="Revenir au choix du jeu" onclick="location.href='index.html'">◀ Autre tracker</button> <b>WillxTracker</b> · TPR</span>
-    <span><button id="togglemap" class="tgl" title="Afficher / masquer le Map-tracker">Map-tracker</button> <button id="auto" title="Coche les objets, clés et donjons depuis Dolphin ou depuis la Wii (auto-tracking TPR créé par Menou)">Auto-tracking : OFF</button> <select id="autosrc" title="Source : Dolphin (émulateur), Wii par câble USB Gecko, Wii par Wi-Fi"><option value="dolphin">Dolphin</option><option value="wii">Wii (câble)</option><option value="wifi">Wii (Wi-Fi)</option></select> <button id="togglekeys" class="tgl" title="Afficher / masquer les clés">Clés</button> <button id="togglebugs" class="tgl" title="Afficher / masquer les insectes">Insectes</button> <button id="toggleportals" class="tgl" title="Afficher / masquer les portails">Portails</button> <button id="togglehint" class="tgl" title="Afficher / masquer Hint (notes)">Hint</button> <button id="lock"title="Verrouiller / déverrouiller le déplacement des onglets">🔒</button> <button id="resetorder" title="Remettre les onglets dans l'ordre d'origine" style="display:none">Ordre initial</button> <button id="theme" title="Thèmes et couleurs">Thème</button> <button id="reset">Reset</button> <span id="objsize" title="Taille des cases d'objets">Objets <button data-obj="-5">−</button> <b></b> <button data-obj="5">+</button></span></span>
+    <span><button id="togglemap" class="tgl" title="Afficher / masquer le Map-tracker">Map-tracker</button> <button id="auto" title="Coche les objets, clés et donjons depuis Dolphin ou depuis la Wii (auto-tracking TPR créé par Menou)">Auto-tracking : OFF</button> <select id="autosrc" title="Source : Dolphin (émulateur), Wii par câble USB Gecko, Wii par Wi-Fi"><option value="dolphin">Dolphin</option><option value="wii">Wii (câble)</option><option value="wifi">Wii (Wi-Fi)</option></select> <button id="togglespawn" class="tgl" title="Afficher / masquer les réglages (preset, seed, départ)">Preset</button> <button id="togglekeys" class="tgl" title="Afficher / masquer les clés">Clés</button> <button id="togglebugs" class="tgl" title="Afficher / masquer les insectes">Insectes</button> <button id="toggleportals" class="tgl" title="Afficher / masquer les portails">Portails</button> <button id="togglehint" class="tgl" title="Afficher / masquer Hint (notes)">Hint</button> <button id="lock"title="Verrouiller / déverrouiller le déplacement des onglets">🔒</button> <button id="resetorder" title="Remettre les onglets dans l'ordre d'origine" style="display:none">Ordre initial</button> <button id="theme" title="Thèmes et couleurs">Thème</button> <button id="reset">Reset</button> <span id="objsize" title="Taille des cases d'objets">Objets <button data-obj="-5">−</button> <b></b> <button data-obj="5">+</button></span></span>
   </header>
   <div id="themepanel"></div>
   <section id="spawn"><div id="g-spawn"></div></section>
@@ -523,6 +523,7 @@ document.getElementById("theme").addEventListener("click", () => {
   if (panel.classList.contains("open")) panel.className = ""; else renderPanel();
 });
 
+optionalSection("spawn", "togglespawn", "willxtracker.tp.showspawn", true);
 optionalSection("keys", "togglekeys", "willxtracker.tp.showkeys", false);
 optionalSection("bugs", "togglebugs", "willxtracker.tp.showbugs", false);
 optionalSection("portals", "toggleportals", "willxtracker.tp.showportals", false);
@@ -548,7 +549,7 @@ HINTS.forEach((name, i) => {
 // ---------- Onglets déplaçables + verrou ----------
 const SECTION_IDS = ["spawn", "items", "dungeons", "keys", "bugs", "portals", "hints"];
 const SECTION_NAMES = { spawn: "RÉGLAGES", items: "OBJETS", dungeons: "DONJONS", keys: "CLÉS", bugs: "INSECTES", portals: "PORTAILS", hints: "HINT" };
-const OPTIONAL_BTN = { keys: "togglekeys", bugs: "togglebugs", portals: "toggleportals", hints: "togglehint" };
+const OPTIONAL_BTN = { spawn: "togglespawn", keys: "togglekeys", bugs: "togglebugs", portals: "toggleportals", hints: "togglehint" };
 const ORDER_PREF ="willxtracker.tp.order", LOCK_PREF = "willxtracker.tp.locked";
 const appEl = document.getElementById("app");
 let order = [];

@@ -61,6 +61,9 @@
   function have(name, test) {
     const er = entrance(name);
     if (er !== null) return er;
+    // fragments du miroir / Fused Shadows reçus d'Archipelago (sinon : les récompenses marquées sous les donjons)
+    const got = state[{ "Mirror Shards": "tp_shards", "Fused Shadow": "tp_fused" }[name]];
+    if (got > 0 && got >= +(/\d+$/.exec(test || ">=1") || [1])[0]) return true;
     const e = names[name];
     if (!e) return false;
     if (e.option) return get(e.id) === e.rank;

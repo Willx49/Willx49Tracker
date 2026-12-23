@@ -265,7 +265,7 @@
     ["Shadow Crystal", "tp_crystal"], ["Poe Soul", "tp_poe_souls"], ["Ashei's Sketch", "tp_ashei_sketch"], ["Auru's Memo", "tp_auru_memo"],
     ["Empty Bottle (Fishing Hole)", "tp_bottle"], ["Lantern Oil (Coro Bottle)", "tp_bottle"], ["Milk (half) (Sera Bottle)", "tp_bottle"],
     ["Great Fairy Tears (Jovani)", "tp_bottle"], ["Bombs (5)", "tp_bomb", 0], ["Gate Keys", "tp_gate_key"],
-    ["Gerudo Desert Bublin Camp Key", "tp_desert_key"], ["Bedroom Key", "tp_ruins_bedroom_key"],
+    ["Gerudo Desert Bulblin Camp Key", "tp_desert_key"], ["Faron Woods Coro Key", "tp_coro_key"], ["North Faron Woods Gate Key", "tp_north_faron_key"], ["Progressive Bottle", "tp_bottle"], ["Bridge of Eldin Portal", "tp_eldin_bridge_portal"], ["Upper Zoras River Portal", "tp_upper_zora_river_portal"], ["Bedroom Key", "tp_ruins_bedroom_key"],
     ["Forest Temple Small Key", "tp_forest_keys"], ["Forest Temple Big Key", "tp_forest_big_key"],
     ["Goron Mines Small Key", "tp_mines_keys"], ["Goron Mines Key Shard", "tp_mines_key_shard_i"],
     ["Lakebed Temple Small Key", "tp_lakebed_keys"], ["Lakebed Temple Big Key", "tp_lakebed_big_key"],
@@ -278,6 +278,41 @@
     ...["Butterfly", "Phasmid", "Dayfly", "Stag Beetle", "Ladybug", "Grasshopper", "Beetle", "Pill Bug", "Snail", "Dragonfly"]
       .flatMap(b => ["Male", "Female"].map(s => [`${s} ${b}`, `tp_${b.toLowerCase().replace(" ", "_")}_${s.toLowerCase()}`])),
   ]);
+
+  // Twilight Princess : « Settings » de la seed (noms d'options d'Archipelago) -> options et règles de la carte
+  function tpSettings(S) {
+    if (!S) return;
+    const v = k => String(S[k] ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const opt = (id, map, key) => { if (v(key) in map) state[id] = map[v(key)]; };
+    const rules = (state.tp_rules ||= {});
+    const rule = (name, key, yes = "yes") => { if (v(key)) rules[name] = v(key) === yes ? 1 : 0; };
+    const count = (id, key) => {
+      const i = TPDATA.options.find(o => o.id === id)?.stages.findIndex(s => parseInt(s, 10) === +S[key]) ?? -1;
+      if (i >= 0) state[id] = i;
+    };
+    const open = { yes: 1, no: 0 };
+    opt("tp_close_mines", { closed: 0, nowrestling: 1, open: 1 }, "Goron Mines Entrance Requirements");
+    opt("tp_close_lakebed", open, "Lakebed Entrance Requirements");
+    opt("tp_close_grounds", open, "Arbiters Grounds Entrance Requirements");
+    opt("tp_close_snowpeak", open, "Snowpeak Entrance Requirements");
+    opt("tp_close_sky", open, "City in the Sky Entrance Requirements");
+    opt("tp_tot_0_sword", { none: 0, woodensword: 1, ordonsword: 2, mastersword: 3, lightsword: 4 }, "Temple of Time Entrance Requirements");
+    opt("tp_palace_open", { open: 0, fusedshadows: 1, mirrorshards: 2, vanilla: 2 }, "Palace of Twilight Requirements");
+    opt("tp_castle_open", { open: 0, fusedshadows: 1, mirrorshards: 2, dungeons: 3, vanilla: 4, poesouls: 5, hearts: 6 }, "Castle Requirements");
+    opt("tp_castle_bk_reachable", { none: 0, fusedshadows: 1, mirrorshards: 2, dungeons: 3, poesouls: 4, hearts: 5 }, "Castle Big Key Requirements");
+    count("tp_0_for_castle_access", "Castle Requirements Count");
+    count("tp_0_for_castle_bk", "Castle Big Key Requirements Count");
+    opt("tp_reduced_wallet", { reduced: 0, vanilla: 1, hd: 2, large: 3 }, "Wallet Size");
+    opt("tp_ilia_start_letter", { vanilla: 0, letter: 0, invoice: 1, statue: 2, charm: 3 }, "Ilia Quest");
+    if (v("Small Key Settings")) state.tp_random_key = { startwith: 2, vanilla: 1 }[v("Small Key Settings")] ?? 0;
+    if (v("Big Key Settings")) state.tp_random_big_key = { startwith: 2, vanilla: 1 }[v("Big Key Settings")] ?? 0;
+    rule("Open Door of Time", "Open Door of Time");
+    rule("Skip Bridge Donation", "Skip Bridge Donation");
+    rule("Unlock Map Regions", "Open Map");
+    rule("Open Faron Woods", "Faron Woods Logic", "open");
+    rules["Use Scents for Logic"] = 0;   // les odeurs ne sont pas des objets d'Archipelago
+    save(); window.tpApi?.refresh();
+  }
 
   // ---------- Wind Waker et Minish Cap : tables du paquet PopTracker (identifiant d'objet) ----------
   function packItems(table, ids) {
@@ -477,7 +512,20 @@
         const seen = new Set(list.map(l => l.name));
         return lttpSections().flatMap(([key, names]) => Array(names.filter(x => seen.has(x)).length).fill(key));
       } }),
-    tpr: () => ({ games: ["Twilight Princess"], items: c => setCells(namedItems(c, TP_ALIAS)),
+    tpr: () => ({ games: ["Twilight Princess"], slotData: true,
+      // les réglages de la seed, envoyés par le serveur, remplacent ceux de la carte
+      ready: () => tpSettings(slotData?.Settings),
+      items: c => {
+        state.tp_shards = has(c, "Progressive Mirror Shard");   // comptés par la logique (Palais, château)
+        state.tp_fused = has(c, "Progressive Fused Shadow");
+        const out = namedItems(c, TP_ALIAS);
+        if (has(c, "Progressive Wallet")) out.tp_wallet = 1 + has(c, "Progressive Wallet");   // la case 1 = bourse de départ
+        // quête d'Ilia : une seule case qui avance (lettre, facture, statue, charme)
+        const quest = ["Renado's Letter", "Invoice", "Wooden Statue", "Ilias Charm"].reduce((top, n, i) => has(c, n) ? i + 1 : top, 0);
+        if (quest) out.tp_renado_letter = quest;
+        setCells(out);
+        save(); window.tpApi?.refresh();
+      },
       checks: list => {
         const done = (state.tp_done ||= {});
         for (const l of list) { const k = tpKey(l.name); if (k) done[k] = 1; }
