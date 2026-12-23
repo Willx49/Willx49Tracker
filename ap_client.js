@@ -289,6 +289,9 @@
       && v("Castle Requirements") !== "poesouls" && v("Castle Big Key Requirements") !== "poesouls";
   }
 
+  const TP_BOSS = { Diababa: "tp_forest", Fyrus: "tp_mines", Morpheel: "tp_lakebed", Stallord: "tp_grounds",
+    Blizzeta: "tp_ruins", Armogohma: "tp_time", Argorok: "tp_sky", Zant: "tp_twilight" };
+
   function tpSettings(S) {
     if (!S) return;
     const v = k => String(S[k] ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -525,10 +528,10 @@
       // les réglages de la seed, envoyés par le serveur, remplacent ceux de la carte
       ready: () => tpSettings(slotData?.Settings),
       skip: l => tpVanilla(l, slotData),
-      // les odeurs ne sont pas des objets : le client du jeu les publie dans le stockage de la salle
-      events: ["Medicine Scent", "ReekFish Scent", "Poe Scent"],
+      // les odeurs et les boss vaincus ne sont pas des objets : le client du jeu les publie dans le stockage de la salle
+      events: ["Medicine Scent", "ReekFish Scent", "Poe Scent", ...Object.keys(TP_BOSS).map(b => `${b} Defeated`)],
       eventKey: (name, team, slot) => `TP_${team}_${slot}_${name}`,
-      event: name => { setCells({ ["tp_" + name.toLowerCase().replace(" ", "_")]: 1 }); save(); window.tpApi?.refresh(); },
+      event: name => { setCells({ [TP_BOSS[name.replace(" Defeated", "")] || "tp_" + name.toLowerCase().replace(" ", "_")]: 1 }); save(); window.tpApi?.refresh(); },
       items: c => {
         state.tp_shards = has(c, "Progressive Mirror Shard");   // comptés par la logique (Palais, château)
         state.tp_fused = has(c, "Progressive Fused Shadow");
