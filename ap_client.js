@@ -542,7 +542,10 @@
     z1r: () => ({ games: ["The Legend of Zelda"], items: c => setCells(z1Items(c)), checks: () => {}, noChecks: true }),
     wwr: () => ({ games: ["The Wind Waker"], byId: true,
       items: (c, ids) => {
-        for (const [id, v] of Object.entries(packItems(T.wwr_items, ids))) {
+        // pas dans la table du paquet : comptés par leur nom
+        const byName = { heart_piece: has(c, "Piece of Heart"), heart_container: has(c, "Heart Container"),
+          crest: has(c, "Knight's Crest"), green: has(c, "Green Chu Jelly") };
+        for (const [id, v] of Object.entries({ ...packItems(T.wwr_items, ids), ...byName })) {
           if (!ITEMS[id]) continue;
           const next = Math.max(get(id), Math.min(v, maxOf(ITEMS[id])));
           if (next !== get(id)) { state[id] = next; (CELLS[id] || []).forEach(u => u()); }
