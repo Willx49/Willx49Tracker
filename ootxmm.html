@@ -34,6 +34,7 @@
   .badge, .tag, .chk { position: absolute; pointer-events: none; font: bold 11px/1 "Segoe UI", sans-serif; color: #fff; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; }
   .badge { right: 1px; bottom: 0; } .badge.max { color: #5dff5d; }
   .tag { left: -4px; right: -4px; bottom: -3px; text-align: center; font-size: 10px; white-space: nowrap; }
+  .tag.long { font-size: 8.5px; letter-spacing: -.2px; }
   .chk { right: 0; top: 0; color: #5dff5d; font-size: 13px; display: none; }
   .cell.checked .chk { display: block; }
   .cell.gomode { width: 40px; height: 40px; }
@@ -154,7 +155,9 @@ function reward(id, x, y, name, image, temples) {
   c.innerHTML = `<img alt="" src="${image}"><span class="tag"></span>`;
   const draw = () => {
     c.querySelector("img").classList.toggle("off", !state[id]);
-    c.querySelector(".tag").textContent = temples[state["tmp_" + id] || 0] || "????";
+    const tag = c.querySelector(".tag");
+    tag.textContent = temples[state["tmp_" + id] || 0] || "????";
+    tag.classList.toggle("long", tag.textContent.length > 6);
   };
   DRAW[id] = draw; MAX[id] = 1;
   const move = d => { turn("tmp_" + id, temples.length - 1, d); draw(); };
@@ -241,7 +244,12 @@ item("truth_mask", 386, 137, "Masque de Vérité", [O("mask_of_truth")]);
  ["drops", "Gouttes pour les yeux", ["eye_drops"]], ["claim", "Certificat", ["claim_check"]]]
   .forEach(([id, name, imgs], i) => item("trade_" + id, i % 2 ? 386 : 347, [201, 241, 282, 322, 363][Math.floor(i / 2)], name, imgs.map(O)));
 
-const OOT_TEMPLES = ["", "Free", "Deku", "DC", "Jabu", "Forest", "Fire", "Water", "Shadow", "Spirit"];
+// donjons proposés sous les récompenses : ceux des deux jeux (mélange), ceux du jeu en premier.
+// L'ordre des premiers noms ne change pas : les choix déjà enregistrés restent bons.
+const OOT_DUNGEONS = ["Deku", "DC", "Jabu", "Forest", "Fire", "Water", "Shadow", "Spirit"];
+const MM_DUNGEONS = ["Woodfall", "Snowhead", "Great Bay", "Stone T."];
+const OOT_TEMPLES = ["", "Free", ...OOT_DUNGEONS, ...MM_DUNGEONS];
+const MM_TEMPLES = ["", "Free", ...MM_DUNGEONS, ...OOT_DUNGEONS];
 reward("kokiri", 461, 80, "Émeraude Kokiri", O("kokiri_emerald"), OOT_TEMPLES);
 reward("goron", 503, 80, "Rubis Goron", O("gorons_ruby"), OOT_TEMPLES);
 reward("zora", 545, 80, "Saphir Zora", O("zoras_sapphire"), OOT_TEMPLES);
@@ -316,7 +324,6 @@ count("fairy_stonetower", 545, 571, "Stone Tower : fées égarées", M("fairy_st
   .forEach(([id, img, name], i) => item("mm_song_" + id, i % 2 ? 388 : 347, [652, 690, 727, 763, 799][Math.floor(i / 2)], name,
     id === "lullaby" ? [M("lullaby_intro_edit"), M(img)] : [M(img)]));
 
-const MM_TEMPLES = ["", "Free", "Woodfall", "Snowhead", "Great Bay", "Stone T."];
 [["woodfall", "WOODFALL", "odolwas_remains", "Restes d'Odolwa", 1], ["snowhead", "SNOWHEAD", "gohts_remains", "Restes de Goht", 3],
  ["greatbay", "GREAT BAY", "gyorgs_remains", "Restes de Gyorg", 1], ["stonetower", "STONE TOWER", "twinmolds_remains", "Restes de Twinmold", 4]]
   .forEach(([id, label, img, remains, keys], i) => {
