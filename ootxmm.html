@@ -36,6 +36,13 @@
   .tag { left: -4px; right: -4px; bottom: -3px; text-align: center; font-size: 10px; white-space: nowrap; }
   .chk { right: 0; top: 0; color: #5dff5d; font-size: 13px; display: none; }
   .cell.checked .chk { display: block; }
+  .cell.gomode { width: 40px; height: 40px; }
+  .gotext { display: none; font: 900 11px/1.05 "Segoe UI", sans-serif; letter-spacing: 1px; text-align: center; color: #9a9a9a; pointer-events: none; }
+  .cell.gomode.off .gotext { display: block; }
+  .cell.gomode.off img { display: none; }
+  .cell.gomode:not(.off) { background: radial-gradient(circle, rgba(255,40,40,.35), rgba(0,0,0,.28) 70%); animation: gobox 1.2s ease-in-out infinite; }
+  .cell.gomode img { width: 100%; height: 100%; }
+  @keyframes gobox { 0%,100% { box-shadow: 0 0 4px 0 rgba(255,40,40,.5); } 50% { box-shadow: 0 0 14px 3px rgba(255,40,40,.95); } }
 </style>
 </head>
 <body>
@@ -157,9 +164,23 @@ function reward(id, x, y, name, image, temples) {
   draw();
 }
 
+// Go Mode : un par jeu ; l'image se choisit dans le menu Thème
+function gomode(id, x, y, name) {
+  const c = cell(x, y, name);
+  c.classList.add("gomode");
+  c.innerHTML = `<img alt=""><span class="gotext">GO<br>MODE</span>`;
+  const draw = () => c.classList.toggle("off", !state[id]);
+  DRAW[id] = draw; MAX[id] = 1;
+  bind(c, () => { turn(id, 1, 1); draw(); }, () => { turn(id, 1, -1); draw(); });
+  draw();
+  return c.querySelector("img");
+}
+const GOMODE_IMG = {};
+
 // ================= Ocarina of Time =================
 el("div", "game oot", 14, 14);
 el("div", "title", 14, 24, "Ocarina of Time");
+GOMODE_IMG.oot = gomode("gomode", 488, 18, "Go Mode (Ocarina of Time)");
 box("oot", "Items", 26, 63, 297, 144);
 box("oot", "Equipments", 26, 224, 141, 182);
 box("oot", "Songs", 182, 224, 141, 182);
@@ -241,6 +262,7 @@ reward("zora", 545, 80, "Saphir Zora", O("zoras_sapphire"), OOT_TEMPLES);
 // ================= Majora's Mask =================
 el("div", "game mm", 14, 420);
 el("div", "title", 14, 431, "Majora's Mask");
+GOMODE_IMG.mm = gomode("mm_gomode", 488, 422, "Go Mode (Majora's Mask)");
 box("mm", "Items and trade items", 26, 470, 403, 146);
 box("mm", "Equipments", 443, 470, 140, 146);
 box("mm", "Masks", 26, 637, 297, 207);

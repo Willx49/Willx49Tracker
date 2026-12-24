@@ -42,6 +42,8 @@
       background: #1d1d22; color: #eee; border: 2px solid #777; border-radius: 10px; padding: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.8); font: 13px "Segoe UI", sans-serif; }
     #themepanel.open { display: block; }
     #themepanel h4 { margin: 0 0 6px; }
+    #themepanel .gomodes button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 70px; font-size: 11px; }
+    #themepanel .gomodes img { width: 36px; height: 36px; object-fit: contain; }
     #themepanel .tabs, #themepanel .row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-bottom: 8px; }
     #themepanel button { background: #34343c; color: #eee; border: 1px solid #666; border-radius: 6px; padding: 4px 9px; cursor: pointer; }
     #themepanel button.sel { background: #2f7d5f; border-color: #8be0b8; font-weight: bold; }
@@ -76,6 +78,44 @@
     ["oot", "mm", "hint"].forEach(k => { set(k + "-a", t[k]); set(k + "-b", shade(t[k], .68)); });
     set("oot-line", shade(t.oot, 1.55)); set("mm-line", shade(t.mm, 1.6));
   }
+  // ---------- Images du Go Mode, une par jeu (classique ou image importée) ----------
+  const CLASSIC = "items/Go_Mode.gif";
+  const GO = [["oot", "Go Mode – Ocarina of Time", "willxtracker.ootxmm.gomodeimg"], ["mm", "Go Mode – Majora's Mask", "willxtracker.ootxmm.gomodeimg_mm"]];
+  const goChoice = read("willxtracker.ootxmm.gomode", {});
+  const goCustom = game => localStorage.getItem(GO.find(g => g[0] === game)[2]);
+  const goPicked = game => (goChoice[game] === "custom" && goCustom(game) ? "custom" : "classic");
+  const goSrc = game => (goPicked(game) === "custom" ? goCustom(game) : CLASSIC);
+  function applyGomode(game, choice) {
+    goChoice[game] = choice; write("willxtracker.ootxmm.gomode", goChoice);
+    GOMODE_IMG[game].src = goSrc(game);
+  }
+  GO.forEach(([game]) => { GOMODE_IMG[game].src = goSrc(game); });
+  const gomodeHtml = () => GO.map(([game, title, key]) => `<h4>${title}</h4><div class="tabs gomodes">`
+    + [["classic", "Classique", CLASSIC], ...(goCustom(game) ? [["custom", "Mon image", goCustom(game)]] : [])]
+      .map(([id, n, src]) => `<button type="button" data-go="${id}" data-game="${game}" class="${id === goPicked(game) ? "sel" : ""}"><img src="${src}" alt="">${n}</button>`).join("")
+    + `</div><div class="row">Importer mon image : <input type="file" accept="image/*" data-gofile="${game}"></div>`).join("");
+  // image importée : réduite à 128 px (les GIF sont gardés tels quels pour rester animés)
+  function importGomode(game, file) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const store = url => {
+        try { localStorage.setItem(GO.find(g => g[0] === game)[2], url); } catch { tell("Image trop lourde : choisis-en une plus petite."); return; }
+        applyGomode(game, "custom"); renderPanel();
+      };
+      if (file.type === "image/gif") return store(reader.result);
+      const im = new Image();
+      im.onload = () => {
+        const s = Math.min(1, 128 / Math.max(im.width, im.height)), c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s));
+        c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+        store(c.toDataURL("image/png"));
+      };
+      im.onerror = () => tell("Ce fichier n'est pas une image lisible.");
+      im.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
   const panel = document.getElementById("themepanel");
   function renderPanel() {
     const custom = CUSTOMS.includes(theme), t = colors();
@@ -87,16 +127,19 @@
           <div class="row"><span>Partir de :</span><button type="button" data-copy="base">Base</button><button type="button" data-copy="remake">Remake</button></div>
           <div class="note">Les changements s'appliquent tout de suite et sont enregistrés automatiquement.</div>`
         : `<div class="note">Thème prédéfini : choisis un « Custom » pour changer les couleurs toi-même.</div>`)
+      + gomodeHtml()
       + `<div class="row"><button type="button" data-close>Fermer</button></div>`;
   }
   panel.addEventListener("click", e => {
     const b = e.target.closest("button");
     if (!b) return;
-    if (b.dataset.t) { theme = b.dataset.t; localStorage.setItem(THEME, theme); }
+    if (b.dataset.go) applyGomode(b.dataset.game, b.dataset.go);
+    else if (b.dataset.t) { theme = b.dataset.t; localStorage.setItem(THEME, theme); }
     else if (b.dataset.copy) { customs[theme] = { ...PRESETS[b.dataset.copy] }; write(CUSTOM, customs); }
     else return void (panel.className = "");
     paint(); renderPanel();
   });
+  panel.addEventListener("change", e => { if (e.target.dataset.gofile && e.target.files[0]) importGomode(e.target.dataset.gofile, e.target.files[0]); });
   panel.addEventListener("input", e => {
     if (!e.target.dataset.k) return;
     customs[theme][e.target.dataset.k] = e.target.value; write(CUSTOM, customs); paint();
