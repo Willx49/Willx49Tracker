@@ -11,6 +11,9 @@ WillxTracker réutilise le travail de plusieurs projets communautaires. Les text
 | TMCR | Minish Cap Randomizer Map Tracker | Deoxis Hysteria (licence : (c) EmoSaru) | MIT |
 | WWR | ww-poptracker 1.3.0 | Mysteryem, Ouro, Thomas Barlow | MIT |
 | WWR | wwrando ; préréglages d'Archipelago | tanjo3 et collaborateurs | MIT (préréglages) |
+| OOTxMM | Disposition du modèle « OoTxMM » de LinSoTracker | LinSoraK et Kiwi | à confirmer |
+| OOTxMM | ootmm-tracker : adresses des sauvegardes d'OoTMM en mémoire | Artiria (Juan Ramos Ruiz) | MIT |
+| OOTxMM | Logique et liste des checks d'OoTMM (ootxmm_data.js) | OoTMM Team | MIT |
 | MMR | Majora's Mask AP PopTracker 0.9.5.3 | Seto, maintenu par G4M3R L1F3 | MIT |
 | OOTR | Ship of Harkinian AP Tracker (cartes : Peardian) | OnlySpaghettiCode | MIT |
 | OOTR | Logique d'Ocarina of Time Randomizer (via Archipelago) | équipe OoTR | MIT |

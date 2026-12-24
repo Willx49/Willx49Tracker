@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WillxTracker – OOTxMM</title>
+<style>
+  * { box-sizing: border-box; user-select: none; }
+  body { margin: 0; background: #000; color: #eee; font-family: "Segoe UI", sans-serif; overflow-x: hidden; }
+  header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; padding: 5px 8px; background: #151515; font-size: 13px; }
+  header button { background: #2a2a2a; color: #eee; border: 1px solid #555; border-radius: 5px; padding: 3px 9px; font: inherit; cursor: pointer; }
+  #layout { display: flex; justify-content: center; align-items: flex-start; flex-wrap: wrap; }
+  #stage { position: relative; width: 609px; height: 872px; flex: none; }
+
+  .game, .box, .cell, .title, .sub { position: absolute; }
+  .game { left: 14px; width: 581px; border: 1px solid #0008; }
+  .game.oot { top: 14px; height: 402px; background: linear-gradient(#5a4426, #3d2f1c); box-shadow: inset 0 0 0 2px #8a6d3d; }
+  .game.mm { top: 420px; height: 440px; background: linear-gradient(#135a4d, #0b3b35); box-shadow: inset 0 0 0 2px #2f8f7a; }
+  .box { border-radius: 9px; border: 2px solid #e9dcc0; background: #0003; box-shadow: 0 0 0 2px #0007; }
+  .box.mm { border-color: #cfe9df; }
+  .box.narrow h3 { font-size: 11px; letter-spacing: 0; left: -6px; right: -6px; }
+  .box h3 { position: absolute; top: -10px; left: 0; right: 0; margin: 0; text-align: center; font: bold 14px/18px Georgia, serif; text-transform: uppercase; letter-spacing: .5px; white-space: nowrap; text-shadow: 0 0 3px #000, 1px 1px 0 #000, -1px -1px 0 #000; }
+  .box h3::before { content: "- "; } .box h3::after { content: " -"; }
+  .title { left: 14px; width: 581px; text-align: center; font: bold 25px/30px Georgia, serif; letter-spacing: 1px; text-transform: uppercase; text-shadow: 0 0 4px #000, 2px 2px 0 #000, -1px -1px 0 #000; }
+  .sub { font: bold 10px/12px Georgia, serif; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000; }
+
+  .cell { width: 34px; height: 34px; border-radius: 6px; background: #0006; box-shadow: inset 0 0 0 1px #ffffff26; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .cell:hover { background: #ffffff22; }
+  .cell img { width: 30px; height: 30px; object-fit: contain; pointer-events: none; }
+  .cell img.off { filter: grayscale(1) brightness(.45); }
+  .cell.pair img { width: 21px; height: 21px; position: absolute; }
+  .cell.pair img:first-child { left: 1px; top: 1px; } .cell.pair img:last-of-type { right: 1px; bottom: 1px; }
+  .badge, .tag, .chk { position: absolute; pointer-events: none; font: bold 11px/1 "Segoe UI", sans-serif; color: #fff; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; }
+  .badge { right: 1px; bottom: 0; } .badge.max { color: #5dff5d; }
+  .tag { left: -4px; right: -4px; bottom: -3px; text-align: center; font-size: 10px; white-space: nowrap; }
+  .chk { right: 0; top: 0; color: #5dff5d; font-size: 13px; display: none; }
+  .cell.checked .chk { display: block; }
+</style>
+</head>
+<body>
+<script src="race_mode.js"></script>
+<header>
+  <span title="clic gauche +, clic droit −"><button id="home" title="Revenir au choix du jeu" onclick="location.href='index.html'">◀ Autre tracker</button> <b>WillxTracker</b> · OOTxMM</span>
+  <span><button id="togglemap">Carte : OFF</button> <button id="auto">Auto-tracking : OFF</button> <button id="reset" title="Tout réinitialiser">Reset</button></span>
+</header>
+<div id="layout"><div id="stage"></div><div id="mappanel"></div></div>
+
+
+<script>
+// Disposition du modèle « OoTxMM » de LinSoTracker (LinSoraK, Kiwi). Images : celles des trackers OOTR et MMR.
+const KEY = "willxtracker.ootxmm.v1";
+let state = {};
+try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { state = {}; }
+const save = () => { localStorage.setItem(KEY, JSON.stringify(state)); window.OOTXMM_MAP?.refresh(); };
+const stage = document.getElementById("stage");
+const DRAW = {}, MAX = {};   // pour l'auto-tracking : redessin et valeur maximale de chaque case
+const O = f => `items/ootr/${f}.png`, M = f => `items/mm/${f}.png`;
+
+function el(tag, cls, x, y, html = "") {
+  const e = document.createElement(tag);
+  e.className = cls; e.style.left = x + "px"; e.style.top = y + "px"; e.innerHTML = html;
+  stage.appendChild(e);
+  return e;
+}
+function box(game, title, x, y, w, h) {
+  const e = el("div", "box " + game, x, y, `<h3>${title}</h3>`);
+  e.style.width = w + "px"; e.style.height = h + "px";
+  if (w < 100 && title.length > 6) e.classList.add("narrow");
+}
+// clic gauche, clic droit, molette
+function bind(c, up, down) {
+  c.addEventListener("click", e => up(e));
+  c.addEventListener("contextmenu", e => { e.preventDefault(); down(); });
+  c.addEventListener("wheel", e => { e.preventDefault(); (e.deltaY < 0 ? up : down)(); }, { passive: false });
+}
+function cell(x, y, name) {
+  const c = el("div", "cell", x, y);
+  c.title = name;
+  return c;
+}
+const turn = (id, max, d) => { state[id] = ((state[id] || 0) + d + max + 1) % (max + 1); save(); };
+
+// objet à étapes : images[] (0 = éteint) ; o.nums = nombre affiché par étape ; o.tag = texte sous l'icône
+function item(id, x, y, name, images, o = {}) {
+  const c = cell(x, y, name);
+  c.innerHTML = `<img alt=""><span class="badge"></span>` + (o.tag ? `<span class="tag">${o.tag}</span>` : "") + (o.check ? `<span class="chk">✔</span>` : "");
+  const img = c.querySelector("img"), badge = c.querySelector(".badge");
+  const draw = () => {
+    const v = Math.min(state[id] || 0, images.length);
+    img.src = images[Math.max(0, v - 1)];
+    img.classList.toggle("off", !v);
+    badge.textContent = o.nums && v ? o.nums[v - 1] : "";
+    badge.classList.toggle("max", !!o.nums && v === images.length);
+    if (o.check) c.classList.toggle("checked", !!state["chk_" + id]);
+  };
+  const step = d => { turn(id, images.length, d); draw(); };
+  DRAW[id] = draw; MAX[id] = images.length;
+  if (o.check) {   // chants : clic droit = « j'ai été le chercher »
+    c.addEventListener("click", () => step(1));
+    c.addEventListener("contextmenu", e => { e.preventDefault(); state["chk_" + id] = !state["chk_" + id]; save(); draw(); });
+  } else bind(c, () => step(1), () => step(-1));
+  draw();
+}
+// compteur 0..max
+function count(id, x, y, name, image, max) {
+  const c = cell(x, y, name);
+  c.innerHTML = `<img alt="" src="${image}"><span class="badge"></span>`;
+  const draw = () => {
+    const v = state[id] || 0;
+    c.querySelector("img").classList.toggle("off", !v);
+    c.querySelector(".badge").textContent = v || "";
+    c.querySelector(".badge").classList.toggle("max", v === max);
+  };
+  DRAW[id] = draw; MAX[id] = max;
+  bind(c, e => {   // Maj+clic sur les skulltulas = +10
+    if (e && e.shiftKey && max >= 100) { state[id] = Math.min(max, (state[id] || 0) + 10); save(); } else turn(id, max, 1);
+    draw();
+  }, () => { turn(id, max, -1); draw(); });
+  draw();
+}
+// deux objets indépendants dans une case : clic gauche = le premier, clic droit = le second
+function pair(x, y, name, a, b) {
+  const c = cell(x, y, name);
+  c.classList.add("pair");
+  c.innerHTML = `<img alt="" src="${a[1]}"><img alt="" src="${b[1]}">`;
+  const [ia, ib] = c.querySelectorAll("img");
+  const draw = () => { ia.classList.toggle("off", !state[a[0]]); ib.classList.toggle("off", !state[b[0]]); };
+  DRAW[a[0]] = DRAW[b[0]] = draw; MAX[a[0]] = MAX[b[0]] = 1;
+  const flip = id => { state[id] = state[id] ? 0 : 1; save(); draw(); };
+  c.addEventListener("click", () => flip(a[0]));
+  c.addEventListener("contextmenu", e => { e.preventDefault(); flip(b[0]); });
+  draw();
+}
+// récompense de donjon : clic = obtenue ; clic droit / molette = donjon indiqué dessous
+function reward(id, x, y, name, image, temples) {
+  const c = cell(x, y, name);
+  c.innerHTML = `<img alt="" src="${image}"><span class="tag"></span>`;
+  const draw = () => {
+    c.querySelector("img").classList.toggle("off", !state[id]);
+    c.querySelector(".tag").textContent = temples[state["tmp_" + id] || 0] || "????";
+  };
+  DRAW[id] = draw; MAX[id] = 1;
+  const move = d => { turn("tmp_" + id, temples.length - 1, d); draw(); };
+  c.addEventListener("click", () => { turn(id, 1, 1); draw(); });
+  c.addEventListener("contextmenu", e => { e.preventDefault(); move(1); });
+  c.addEventListener("wheel", e => { e.preventDefault(); move(e.deltaY < 0 ? 1 : -1); }, { passive: false });
+  draw();
+}
+
+// ================= Ocarina of Time =================
+el("div", "game oot", 14, 14);
+el("div", "title", 14, 24, "Ocarina of Time");
+box("oot", "Items", 26, 63, 297, 144);
+box("oot", "Equipments", 26, 224, 141, 182);
+box("oot", "Songs", 182, 224, 141, 182);
+box("oot", "Trade items", 336, 63, 93, 343);
+box("oot", "Dungeons", 443, 63, 140, 343);
+
+item("slingshot", 44, 79, "Lance-pierre", Array(3).fill(O("fairy_slingshot_default")), { nums: [30, 40, 50] });
+item("boomerang", 84, 79, "Boomerang", [O("boomerang")]);
+item("bombbag", 124, 79, "Sac de bombes", [O("bombs_default"), O("bombs_upgrade_1"), O("bombs_upgrade_2")], { nums: [20, 30, 40] });
+item("bow", 164, 79, "Arc", Array(3).fill(O("fairy_bow_default")), { nums: [30, 40, 50] });
+pair(204, 79, "Flèches de feu (clic gauche) / de glace (clic droit)", ["fire_arrow", O("fire_arrows")], ["ice_arrow", O("ice_arrows")]);
+item("dins", 244, 79, "Feu de Din", [O("dins_fire")]);
+item("ruto_letter", 284, 79, "Lettre de Ruto", [O("rutos_letter")]);
+item("lens", 44, 119, "Monocle de Vérité", [O("lens_of_truth")]);
+item("ocarina", 84, 119, "Ocarina (fées / temps)", [O("fairy_ocarina"), O("ocarina_of_time")]);
+item("bombchu", 124, 119, "Missiles Bombchu", [O("bombchus")]);
+item("hookshot", 164, 119, "Grappin / Longrappin", [O("hookshot"), O("longshot")]);
+item("light_arrow", 204, 119, "Flèches de lumière", [O("light_arrows")]);
+item("farore", 244, 119, "Vent de Farore", [O("farores_wind")]);
+count("bottle", 284, 119, "Bouteilles", O("bottle"), 4);
+item("hammer", 44, 160, "Masse des Titans", [O("megaton_hammer")]);
+item("beans", 84, 160, "Haricots magiques", [O("magic_beans")]);
+item("agony", 124, 160, "Pierre de souffrance", [O("stone_of_agony")]);
+item("gerudo", 164, 160, "Carte Gerudo", [O("gerudo_card")]);
+count("gs", 204, 160, "Gold Skulltulas (Maj+clic = ±10)", O("golden_skulltulla"), 100);
+item("nayru", 244, 160, "Amour de Nayru", [O("nayrus_love")]);
+item("wallet", 284, 160, "Bourse (200 / 500)", [O("adults_wallet"), O("giants_wallet")], { nums: [200, 500] });
+
+item("sword", 44, 241, "Épée Kokiri", [O("kokiri_sword")]);
+item("master", 85, 241, "Master Sword", [O("master_sword")]);
+item("biggoron", 126, 241, "Big Goron Sword", [O("biggorons_sword")]);
+item("deku", 44, 281, "Bouclier Deku", [O("deku_shield")]);
+item("hylian", 85, 281, "Bouclier Hylien", [O("hylian_shield")]);
+item("mirror", 126, 281, "Bouclier miroir", [O("mirror_shield")]);
+pair(44, 322, "Tunique Goron (clic gauche) / Zora (clic droit)", ["goron_tunic", O("goron_tunic")], ["zora_tunic", O("zora_tunic")]);
+item("iron", 85, 322, "Bottes de fer", [O("iron_boots")]);
+item("hover", 126, 322, "Bottes des airs", [O("hover_boots")]);
+item("scale", 44, 363, "Écaille Zora (argent / or)", [O("silver_scale"), O("gold_scale")]);
+item("strength", 85, 363, "Force (bracelet / gantelets)", [O("goron_bracelet"), O("silver_gauntlets"), O("golden_gauntlets")]);
+item("dmagic", 126, 363, "Magie → Double magie", [O("magic_1"), O("magic_2")]);
+
+[["lullaby", "zeldas_lullaby", "Berceuse de Zelda"], ["epona", "eponas_song", "Chant d'Epona"], ["saria", "sarias_song", "Chant de Saria"],
+ ["sun", "suns_song", "Chant du Soleil"], ["time", "song_of_time", "Chant du Temps"], ["storms", "song_of_storms", "Chant des Tempêtes"],
+ ["minuet", "minuet_of_forest", "Menuet des Bois"], ["bolero", "bolero_of_fire", "Boléro du Feu"], ["serenade", "serenade_of_water", "Sérénade de l'Eau"],
+ ["requiem", "requiem_of_spirit", "Requiem de l'Esprit"], ["nocturne", "nocturne_of_shadow", "Nocturne de l'Ombre"], ["prelude", "prelude_of_light", "Prélude de la Lumière"]]
+  .forEach(([id, img, name], i) => item("song_" + id, [200, 242, 284][i % 3], [241, 281, 321, 361][Math.floor(i / 3)], name + " (clic droit : ✔)", [O(img)], { check: true }));
+
+el("div", "sub", 346, 80, "CHILD :");
+el("div", "sub", 346, 185, "ADULT :");
+item("weird_egg", 347, 96, "Œuf étrange → Poule", [O("weird_egg"), O("chicken")]);
+item("zelda_letter", 386, 96, "Lettre de Zelda", [O("zeldas_letter")]);
+item("skull_mask", 347, 137, "Masque de Skull", [O("skull_mask")]);
+item("truth_mask", 386, 137, "Masque de Vérité", [O("mask_of_truth")]);
+[["pocket", "Œuf de poche → Poule de poche", ["pocket_egg", "pocket_cucco"]], ["cojiro", "Cojiro", ["cojiro"]],
+ ["mushroom", "Champignon étrange", ["odd_mushroom"]], ["potion", "Potion étrange", ["odd_potion"]],
+ ["saw", "Scie du braconnier", ["poachers_saw"]], ["broken_sword", "Épée goron cassée", ["gorons_sword_broken"]],
+ ["prescription", "Ordonnance", ["prescription"]], ["frog", "Grenouille œil-globuleux", ["eyeball_frog"]],
+ ["drops", "Gouttes pour les yeux", ["eye_drops"]], ["claim", "Certificat", ["claim_check"]]]
+  .forEach(([id, name, imgs], i) => item("trade_" + id, i % 2 ? 386 : 347, [201, 241, 282, 322, 363][Math.floor(i / 2)], name, imgs.map(O)));
+
+const OOT_TEMPLES = ["", "Free", "Deku", "DC", "Jabu", "Forest", "Fire", "Water", "Shadow", "Spirit"];
+reward("kokiri", 461, 80, "Émeraude Kokiri", O("kokiri_emerald"), OOT_TEMPLES);
+reward("goron", 503, 80, "Rubis Goron", O("gorons_ruby"), OOT_TEMPLES);
+reward("zora", 545, 80, "Saphir Zora", O("zoras_sapphire"), OOT_TEMPLES);
+[["forest", "Forest", "Médaillon de la Forêt", 5], ["fire", "Fire", "Médaillon du Feu", 8], ["water", "Water", "Médaillon de l'Eau", 6],
+ ["shadow", "Shadow", "Médaillon de l'Ombre", 5], ["spirit", "Spirit", "Médaillon de l'Esprit", 5], ["light", "Ganon", "Médaillon de la Lumière", 2]]
+  .forEach(([id, label, medal, keys], i) => {
+    const y = [120, 160, 201, 241, 282, 322][i];
+    reward(id + "_m", 461, y, medal, O(id + "_medallion"), OOT_TEMPLES);
+    el("div", "sub", 510, y - 6, label.toUpperCase());
+    count(id + "_keys", 503, y, label + " : petites clés", O("small_key"), keys);
+    item(id + "_boss", 545, y, label + " : clé du boss", [O("boss_key")]);
+  });
+[["botw", "BOTW", 3], ["fortress", "FORT.", 4], ["gtg", "GTG", 9]].forEach(([id, label, max], i) => {
+  el("div", "sub", [463, 505, 549][i], 357, label);
+  count(id + "_keys", [461, 503, 545][i], 367, label + " : petites clés", O("small_key"), max);
+});
+
+// ================= Majora's Mask =================
+el("div", "game mm", 14, 420);
+el("div", "title", 14, 431, "Majora's Mask");
+box("mm", "Items and trade items", 26, 470, 403, 146);
+box("mm", "Equipments", 443, 470, 140, 146);
+box("mm", "Masks", 26, 637, 297, 207);
+box("mm", "Songs", 336, 637, 93, 207);
+box("mm", "Dungeons", 443, 637, 140, 207);
+
+item("mm_ocarina", 45, 489, "Ocarina du Temps", [M("ocarina_of_time")]);
+item("mm_bow", 88, 489, "Arc du Héros (carquois)", Array(3).fill(M("heros_bow")), { nums: [30, 40, 50] });
+pair(131, 489, "Flèches de feu (clic gauche) / de glace (clic droit)", ["mm_fire_arrow", M("fire_arrow")], ["mm_ice_arrow", M("ice_arrow")]);
+item("mm_light_arrow", 174, 489, "Flèches de lumière", [M("light_arrow")]);
+item("mm_bombbag", 218, 489, "Sac de bombes", [M("bomb_bag_20"), M("bomb_bag_30"), M("bomb_bag_40")], { nums: [20, 30, 40] });
+item("mm_bombchu", 261, 489, "Missiles Bombchu", [M("bombchu")]);
+count("mm_beans", 304, 489, "Haricots magiques", M("magic_beans"), 20);
+item("mm_lens", 347, 489, "Monocle de Vérité", [M("lens_of_truth")]);
+item("mm_keg", 390, 489, "Baril de poudre", [M("powder_keg")]);
+item("mm_picto", 45, 530, "Appareil à pictos", [M("pictograph_box")]);
+item("mm_hookshot", 88, 530, "Grappin", [M("hookshot")]);
+item("mm_gfsword", 131, 530, "Épée de la Grande Fée", [M("great_fairys_sword")]);
+[174, 218, 261, 304, 347, 390].forEach((x, i) => item("mm_bottle" + (i + 1), x, 530, "Bouteilles", [M("empty_bottle"), M("gold_dust")]));
+item("moon_tear", 45, 571, "Larme de Lune", [M("moons_tear")]);
+item("deed_land", 88, 571, "Titre de propriété (Terre)", [M("land_title_deed")], { tag: "LND" });
+item("deed_swamp", 131, 571, "Titre du Marais", [M("swamp_title_deed")], { tag: "SWP" });
+item("deed_mountain", 174, 571, "Titre de la Montagne", [M("mountain_title_deed")], { tag: "MTN" });
+item("deed_ocean", 218, 571, "Titre de l'Océan", [M("ocean_title_deed")], { tag: "OCN" });
+item("room_key", 261, 571, "Clé de la chambre", [M("room_key")]);
+item("letter_mama", 304, 571, "Lettre express pour Maman", [M("special_delivery_to_mama")]);
+item("letter_kafei", 347, 571, "Lettre à Kafei", [M("letter_to_kafei")]);
+item("pendant", 390, 571, "Pendentif des souvenirs", [M("pendant_of_memories")]);
+
+item("mm_sword", 461, 489, "Épée Kokiri → Rasoir → Dorée", [M("kokiri_sword"), M("razor_sword"), M("gilded_sword")]);
+item("fairy_clocktown", 503, 489, "Fée égarée de Clock Town", [M("fairy_clocktown")]);
+item("mm_shield", 545, 489, "Bouclier du Héros → Miroir", [M("heros_shield"), M("mirror_shield")]);
+item("mm_magic", 461, 530, "Magie → Double magie", [M("magic_1"), M("magic_2")]);
+count("fairy_woodfall", 503, 530, "Woodfall : fées égarées", M("fairy_woodfall"), 15);
+item("mm_wallet", 545, 530, "Bourse (200 / 500)", [M("adults_wallet"), M("giants_wallet")], { nums: [200, 500] });
+count("fairy_snowhead", 461, 571, "Snowhead : fées égarées", M("fairy_snowhead"), 15);
+count("fairy_greatbay", 503, 571, "Great Bay : fées égarées", M("fairy_greatbay"), 15);
+count("fairy_stonetower", 545, 571, "Stone Tower : fées égarées", M("fairy_stonetower"), 15);
+
+[["postmans_hat", "Casquette du Facteur"], ["all_night_mask", "Masque de Nuit"], ["blast_mask", "Masque Explosif"], ["stone_mask", "Masque de Pierre"], ["great_fairys_mask", "Masque de la Grande Fée"], ["deku_mask", "Masque Mojo"],
+ ["keaton_mask", "Masque de Keaton"], ["bremen_mask", "Masque de Brême"], ["bunny_hood", "Capuche du Lapin"], ["don_geros_mask", "Masque de Don Gero"], ["mask_of_scents", "Masque des Odeurs"], ["goron_mask", "Masque Goron"],
+ ["romanis_mask", "Masque de Romani"], ["circus_leaders_mask", "Masque du Chef de Troupe"], ["kafeis_mask", "Masque de Kafei"], ["couples_mask", "Masque des Amoureux"], ["mask_of_truth", "Masque de Vérité"], ["zora_mask", "Masque Zora"],
+ ["kamaros_mask", "Masque de Kamaro"], ["gibdo_mask", "Masque de Gibdo"], ["garos_mask", "Masque de Garo"], ["captains_hat", "Casque du Capitaine"], ["giants_mask", "Masque du Géant"], ["fierce_deitys_mask", "Masque du Dieu Démon"]]
+  .forEach(([img, name], i) => item("mm_" + img, 44 + (i % 6) * 47.8, [652, 700, 750, 799][Math.floor(i / 6)], name, [M(img)]));
+
+[["time", "song_of_time_edit", "Chant du Temps"], ["sonata", "sonata_of_awakening", "Sonate de l'Éveil"],
+ ["healing", "song_of_healing_edit", "Chant de l'Apaisement"], ["lullaby", "goron_lullaby", "Berceuse Goron"],
+ ["epona", "eponas_song_edit", "Chant d'Epona"], ["nova", "new_wave_bossa_nova", "Bossa Nova des Flots"],
+ ["soaring", "song_of_soaring_edit", "Chant de l'Envol"], ["elegy", "elegy_of_emptiness", "Élégie du Vide"],
+ ["storms", "song_of_storms_edit", "Chant des Tempêtes"], ["oath", "oath_to_order", "Ode de l'Appel"]]
+  .forEach(([id, img, name], i) => item("mm_song_" + id, i % 2 ? 388 : 347, [652, 690, 727, 763, 799][Math.floor(i / 2)], name,
+    id === "lullaby" ? [M("lullaby_intro_edit"), M(img)] : [M(img)]));
+
+const MM_TEMPLES = ["", "Free", "Woodfall", "Snowhead", "Great Bay", "Stone T."];
+[["woodfall", "WOODFALL", "odolwas_remains", "Restes d'Odolwa", 1], ["snowhead", "SNOWHEAD", "gohts_remains", "Restes de Goht", 3],
+ ["greatbay", "GREAT BAY", "gyorgs_remains", "Restes de Gyorg", 1], ["stonetower", "STONE TOWER", "twinmolds_remains", "Restes de Twinmold", 4]]
+  .forEach(([id, label, img, remains, keys], i) => {
+    const y = [654, 702, 750, 799][i];
+    reward("mm_" + id, 461, y, remains, M(img), MM_TEMPLES);
+    el("div", "sub", 505, y - 10, label);
+    count(id + "_keys", 503, y, label + " : petites clés", M("small_key"), keys);
+    item(id + "_boss", 545, y, label + " : clé du boss", [M("boss_key")]);
+  });
+
+// ---------- Auto-tracking N64 (BizHawk) via lua/ootxmm_autotracker.lua ----------
+// Le script écrit : sauvegarde d'OoT (0x1400 o), de Majora (0xE18 o), drapeaux du cycle de Majora (0x960 o) et
+// drapeaux de la salle d'OoT (14 o) ; on les relit chaque seconde. Le tracker ne
+// décoche jamais rien tout seul (remonter le temps ou utiliser une clé retire des objets du jeu).
+// donjon du tracker -> [numéro des petites clés, numéro de la clé du boss] dans la sauvegarde d'OoT
+const OOT_SCENES = { forest: [3, 3], fire: [4, 4], water: [5, 5], shadow: [7, 7], spirit: [6, 6], light: [13, 10], botw: [8], fortress: [12], gtg: [11] };
+
+function reader(hex) {
+  const b = a => parseInt(hex.substr(a * 2, 2), 16);
+  const u16 = a => b(a) * 256 + b(a + 1);
+  return { b, u16, u32: a => u16(a) * 65536 + u16(a + 2) };
+}
+const on = x => (x ? 1 : 0);
+
+function readOot(hex) {
+  const { b, u16, u32 } = reader(hex);
+  const item = slot => b(0x74 + slot), has = slot => on(item(slot) !== 0xFF);
+  const equip = u16(0x9C), upg = u32(0xA0), quest = u32(0xA4);
+  const level = (shift, mask) => (upg >>> shift) & mask;
+  const q = bit => (quest >>> bit) & 1;
+  const bottles = [18, 19, 20, 21].map(item);
+  const v = {
+    bombbag: level(3, 7), bow: has(3) ? Math.max(1, level(0, 7)) : 0, slingshot: has(6) ? Math.max(1, level(14, 7)) : 0,
+    fire_arrow: has(4), dins: has(5), ocarina: item(7) === 0x08 ? 2 : on(item(7) === 0x07), bombchu: has(8),
+    hookshot: item(9) === 0x0B ? 2 : on(item(9) === 0x0A), ice_arrow: has(10), farore: has(11), boomerang: has(12), lens: has(13),
+    beans: has(14), hammer: has(15), light_arrow: has(16), nayru: has(17),
+    bottle: bottles.filter(x => x !== 0xFF && x !== 0x1B).length, ruto_letter: on(bottles.includes(0x1B)),
+    sword: on(equip & 0x0001), master: on(equip & 0x0002), biggoron: on(equip & 0x0004),
+    deku: on(equip & 0x0010), hylian: on(equip & 0x0020), mirror: on(equip & 0x0040),
+    goron_tunic: on(equip & 0x0200), zora_tunic: on(equip & 0x0400), iron: on(equip & 0x2000), hover: on(equip & 0x4000),
+    strength: level(6, 7), scale: level(9, 7), wallet: level(12, 3), gerudo: q(22), agony: q(21),
+    dmagic: b(0x3C) ? 2 : on(b(0x3A)), gs: u16(0xD0),
+    kokiri: q(18), goron: q(19), zora: q(20),
+  };
+  ["forest_m", "fire_m", "water_m", "spirit_m", "shadow_m", "light_m"].forEach((id, i) => { v[id] = q(i); });
+  ["minuet", "bolero", "serenade", "requiem", "nocturne", "prelude", "lullaby", "epona", "saria", "sun", "time", "storms"]
+    .forEach((id, i) => { v["song_" + id] = q(6 + i); });
+  // échanges : l'objet en main (les précédents restent cochés)
+  const child = item(23), adult = item(22);
+  v.weird_egg = child === 0x21 ? 1 : child === 0x22 ? 2 : 0;
+  v.zelda_letter = on(child === 0x23);
+  v.skull_mask = on(child === 0x25);
+  v.truth_mask = on(child === 0x2B);
+  v.trade_pocket = adult === 0x2D ? 1 : adult === 0x2E ? 2 : 0;
+  ["cojiro", "mushroom", "potion", "saw", "broken_sword", "prescription", "frog", "drops", "claim"]
+    .forEach((id, i) => { v["trade_" + id] = on(adult === 0x2F + i); });
+  Object.entries(OOT_SCENES).forEach(([id, [keys, boss]]) => {
+    const n = b(0xBC + keys);
+    v[id + "_keys"] = n === 0xFF ? 0 : n;
+    if (boss !== undefined) v[id + "_boss"] = b(0xA8 + boss) & 1;
+  });
+  return v;
+}
+
+// masque du tracker -> numéro d'objet dans Majora's Mask
+const MM_MASKS = { postmans_hat: 0x3E, all_night_mask: 0x38, blast_mask: 0x47, stone_mask: 0x45, great_fairys_mask: 0x40, deku_mask: 0x32,
+  keaton_mask: 0x3A, bremen_mask: 0x46, bunny_hood: 0x39, don_geros_mask: 0x42, mask_of_scents: 0x48, goron_mask: 0x33,
+  romanis_mask: 0x3C, circus_leaders_mask: 0x3D, kafeis_mask: 0x37, couples_mask: 0x3F, mask_of_truth: 0x36, zora_mask: 0x34,
+  kamaros_mask: 0x43, gibdo_mask: 0x41, garos_mask: 0x3B, captains_hat: 0x44, giants_mask: 0x49, fierce_deitys_mask: 0x35 };
+const MM_TRADE = { moon_tear: 0x28, deed_land: 0x29, deed_swamp: 0x2A, deed_mountain: 0x2B, deed_ocean: 0x2C, room_key: 0x2D, letter_mama: 0x2E, letter_kafei: 0x2F, pendant: 0x30 };
+
+function readMm(hex) {
+  const { b, u16, u32 } = reader(hex);
+  const item = slot => b(0x70 + slot), has = slot => on(item(slot) !== 0xFF);
+  const items = Array.from({ length: 48 }, (_, i) => item(i));
+  const equip = u16(0x6C), upg = u32(0xB8), quest = u32(0xBC);
+  const level = (shift, mask) => (upg >>> shift) & mask;
+  const q = bit => (quest >>> bit) & 1;
+  const v = {
+    mm_ocarina: on(item(0) === 0x00), mm_bow: has(1) ? Math.max(1, level(0, 7)) : 0,
+    mm_fire_arrow: has(2), mm_ice_arrow: has(3), mm_light_arrow: has(4),
+    mm_bombbag: level(3, 7), mm_bombchu: has(7), mm_beans: has(10) ? b(0xA0 + 10) : 0,
+    mm_keg: has(12), mm_picto: has(13), mm_lens: has(14), mm_hookshot: has(15), mm_gfsword: has(16),
+    mm_sword: (equip & 0xF) <= 3 ? equip & 0xF : 0, mm_shield: (equip >> 4) & 0xF, mm_wallet: level(12, 3),
+    mm_magic: b(0x41) ? 2 : on(b(0x40)),
+    mm_woodfall: q(0), mm_snowhead: q(1), mm_greatbay: q(2), mm_stonetower: q(3),
+    mm_song_sonata: q(0x06), mm_song_lullaby: q(0x07) ? 2 : q(0x18), mm_song_nova: q(0x08), mm_song_elegy: q(0x09), mm_song_oath: q(0x0A),
+    mm_song_time: q(0x0C), mm_song_healing: q(0x0D), mm_song_epona: q(0x0E), mm_song_soaring: q(0x0F), mm_song_storms: q(0x10),
+  };
+  items.slice(18, 24).forEach((x, i) => { v["mm_bottle" + (i + 1)] = x === 0xFF ? 0 : x === 0x22 ? 2 : 1; });
+  Object.entries(MM_MASKS).forEach(([id, code]) => { v["mm_" + id] = on(items.slice(24).includes(code)); });
+  Object.entries(MM_TRADE).forEach(([id, code]) => { v[id] = on(items.slice(0, 24).includes(code)); });
+  ["woodfall", "snowhead", "greatbay", "stonetower"].forEach((id, i) => {
+    const keys = b(0xCA + i), fairies = b(0xD4 + i);
+    v[id + "_keys"] = keys === 0xFF ? 0 : keys;
+    v[id + "_boss"] = b(0xC0 + i) & 1;
+    v["fairy_" + id] = fairies === 0xFF ? 0 : fairies;
+  });
+  return v;
+}
+
+const AUTO_PREF = "willxtracker.ootxmm.auto";
+const autoBtn = document.getElementById("auto");
+const AUTO = { on: false, last: {}, timer: null, busy: false };
+function autoApply(values) {
+  let changed = 0;
+  Object.entries(values).forEach(([id, v]) => {
+    if (!DRAW[id]) return;
+    const prev = AUTO.last[id], have = state[id] || 0;
+    AUTO.last[id] = v;
+    if (v === prev || !v) return;
+    let nv = Math.max(have, v);
+    // clés d'OoT : le jeu ne donne que celles en poche, on additionne celles ramassées
+    if (prev !== undefined && id.endsWith("_keys") && OOT_SCENES[id.slice(0, -5)]) nv = v > prev ? have + v - prev : have;
+    nv = Math.min(nv, MAX[id]);
+    if (nv === have) return;
+    state[id] = nv;
+    DRAW[id](); changed++;
+  });
+  if (changed) save();
+}
+function autoStatus(text, level, tip) {   // level : off | ok | wait | err
+  autoBtn.textContent = text;
+  autoBtn.style.background = level === "ok" ? "#2f6b34" : level === "wait" ? "#8a6a1c" : level === "err" ? "#7a2a2a" : "";
+  if (tip !== undefined) autoBtn.title = tip;
+}
+async function autoTick() {
+  if (!AUTO.on || AUTO.busy) return;
+  AUTO.busy = true;
+  try {
+    const r = await fetch("ootxmm", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    const s = await r.json();
+    if (!AUTO.on) return;
+    if (!s.fresh) autoStatus("Auto-tracking : ON · script Lua absent", "wait", "Charge lua\\ootxmm_autotracker.lua dans BizHawk et laisse le jeu tourner.");
+    else {
+      // chaque moitié n'est lue que si sa signature y est (« ZELDAZ » / « ZELDA3 »)
+      if (s.ram.length < 0x2B86 * 2) return autoStatus("Auto-tracking : ON · script Lua à recharger", "wait", "Charge lua\\ootxmm_autotracker.lua dans BizHawk et laisse le jeu tourner.");
+      const part = (from, size) => s.ram.substr(from * 2, size * 2);
+      const oot = part(0, 0x1400), mm = part(0x1400, 0xE18), cycle = part(0x2218, 0x960), live = part(0x2B78, 14);
+      const okOot = oot.substr(0x1C * 2, 12) === "5a454c44415a", okMm = mm.substr(0x24 * 2, 12) === "5a454c444133";
+      if (s.mode !== 0 || !(okOot || okMm)) autoStatus("Auto-tracking : ON · en attente d'une partie", "wait", "Script Lua connecté.");
+      else {
+        autoApply({ ...(okOot ? readOot(oot) : {}), ...(okMm ? readMm(mm) : {}) });
+        window.OOTXMM_MAP?.applyFlags(okOot ? oot : null, okMm ? mm : null, cycle, live);
+        autoStatus("Auto-tracking : ON · jeu connecté", "ok", "Clic pour désactiver");
+      }
+    }
+  } catch {
+    if (AUTO.on) autoStatus("Auto-tracking : ON · tracker injoignable", "err", "L'auto-tracking fonctionne dans WillxTracker.exe.");
+  } finally { AUTO.busy = false; }
+}
+function setAuto(on) {
+  AUTO.on = on; localStorage.setItem(AUTO_PREF, on ? "1" : "0");
+  clearInterval(AUTO.timer); AUTO.timer = null;
+  if (on) { AUTO.last = {}; window.OOTXMM_MAP?.resetFlags(); autoStatus("Auto-tracking : ON · connexion…", "wait", ""); autoTick(); AUTO.timer = setInterval(autoTick, 1000); }
+  else autoStatus("Auto-tracking : OFF", "off", "Auto-tracking (script Lua) : clic pour activer");
+}
+autoBtn.addEventListener("click", () => setAuto(!AUTO.on));
+if (!window.raceMode) setAuto(localStorage.getItem(AUTO_PREF) === "1");
+
+// la page entière rétrécit ou grandit avec la fenêtre
+const header = document.querySelector("header");
+function fitToWindow() {
+  stage.style.zoom = 1;
+  const w = document.documentElement.clientWidth, h = (innerHeight - header.offsetHeight) / 872;
+  // avec la carte : côte à côte si la fenêtre est assez large, sinon la carte passe sous le tracker
+  const side = document.body.classList.contains("withmap") && w >= 800;
+  stage.style.zoom = Math.max(.3, Math.min(side ? w * .45 / 609 : w / 609, h));
+}
+addEventListener("resize", fitToWindow);
+fitToWindow();
+
+document.getElementById("reset").addEventListener("click", async () => {
+  if (!await askConfirm("Tout réinitialiser ?")) return;
+  state = {}; save(); location.reload();
+});
+</script>
+<script src="ootxmm_data.js"></script>
+<script src="ootxmm_logic.js"></script>
+<script src="ootxmm_map.js"></script>
+<script src="options_btn.js"></script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-// Race mode (OOTR et MMR) : aucun auto-tracking (ni script BizHawk, ni Archipelago) tant qu'il est allumé.
+// Race mode (OOTR, MMR et OOTxMM) : aucun auto-tracking (ni script BizHawk, ni Archipelago) tant qu'il est allumé.
 // Les pages lisent window.raceMode avant de démarrer un auto-tracking ; leurs réglages ne sont pas touchés,
 // donc tout repart comme avant quand on l'éteint.
 (() => {
