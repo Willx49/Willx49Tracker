@@ -366,7 +366,7 @@ APP_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))  
 
 
 # Émulateurs : les scripts du dossier lua/ écrivent la mémoire du jeu dans un fichier, relu ici
-LUA_GAMES = {"/z1": ("z1_state.txt", "Z1", 0x20), "/ootr": ("ootr_state.txt", "OOTR", (0x140E, 0xD2)), "/mm": ("mm_state.txt", "MM", (0x1764, 0xE4)), "/tmcr": ("tmcr_state.txt", "TMCR", 0x440), "/ladxr": ("ladxr_state.txt", "LADX", 0x610), "/oosr": ("oosr_state.txt", "OOSR", 0x500), "/ooar": ("ooar_state.txt", "OOAR", 0x500), "/z2r": ("z2r_state.txt", "Z2R", (0x1A4, 0x1B1)), "/str": ("str_state.txt", "STR", 0x677), "/phr": ("ph_state.txt", "PH", 0x1D9), "/ootxmm": ("ootxmm_state.txt", "OOTXMM", 0x2B86)}   # fichier, entête, octets
+LUA_GAMES = {"/z1": ("z1_state.txt", "Z1", 0x20), "/ootr": ("ootr_state.txt", "OOTR", (0x140E, 0xD2)), "/mm": ("mm_state.txt", "MM", (0x1764, 0xE4)), "/tmcr": ("tmcr_state.txt", "TMCR", 0x440), "/ladxr": ("ladxr_state.txt", "LADX", 0x610), "/oosr": ("oosr_state.txt", "OOSR", 0x500), "/ooar": ("ooar_state.txt", "OOAR", 0x500), "/z2r": ("z2r_state.txt", "Z2R", (0x1A4, 0x1B1)), "/str": ("str_state.txt", "STR", 0x677), "/phr": ("ph_state.txt", "PH", 0x1D9), "/ootxmm": ("ootxmm_state.txt", "OOTXMM", 0x2B86), "/dk64": ("dk64_state.txt", "DK64", 0x281)}   # fichier, entête, octets
 
 
 def lua_state(name: str, tag: str, size: int | tuple) -> dict:

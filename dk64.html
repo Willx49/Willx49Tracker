@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WillxTracker – DK64</title>
+<style>
+  * { box-sizing: border-box; user-select: none; }
+  body { margin: 0; background: #000; color: #eee; font-family: "Segoe UI", sans-serif; overflow-x: hidden; }
+  header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; padding: 5px 8px; background: #151515; font-size: 13px; }
+  header button { background: #2a2a2a; color: #eee; border: 1px solid #555; border-radius: 5px; padding: 3px 9px; font: inherit; cursor: pointer; }
+  .panel { position: relative; margin: 6px 14px; padding: 8px 10px 10px; border-radius: 6px; border: 1px solid #0008; }
+  .panel h3 { margin: 0 0 8px; text-align: center; font: bold 17px/22px Georgia, serif; text-transform: uppercase; letter-spacing: 1px; text-shadow: 0 0 4px #000, 1px 1px 0 #000, -1px -1px 0 #000; }
+  .row { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .row:first-of-type { margin-top: 0; }
+  .cell { position: relative; width: 44px; height: 44px; border-radius: 6px; background: #0006; box-shadow: inset 0 0 0 1px #ffffff26; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .cell:hover { background: #ffffff22; }
+  .cell img { width: 40px; height: 40px; object-fit: contain; pointer-events: none; }
+  .cell img.off { filter: grayscale(1) brightness(.4); }
+  .badge, .tag { position: absolute; pointer-events: none; font: bold 12px/1 "Segoe UI", sans-serif; color: #fff; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; }
+  .badge { right: 1px; bottom: 0; } .badge.max { color: #5dff5d; }
+  .tag { left: -4px; right: -4px; bottom: -3px; text-align: center; font-size: 10px; white-space: nowrap; }
+  .sep { width: 14px; }
+  .cell.gomode { position: absolute; right: 8px; top: 2px; width: 40px; height: 40px; }
+  .gotext { display: none; font: 900 11px/1.05 "Segoe UI", sans-serif; letter-spacing: 1px; text-align: center; color: #9a9a9a; pointer-events: none; }
+  .cell.gomode.off .gotext { display: block; }
+  .cell.gomode.off img { display: none; }
+  .cell.gomode:not(.off) { background: radial-gradient(circle, rgba(255,40,40,.35), rgba(0,0,0,.28) 70%); animation: gobox 1.2s ease-in-out infinite; }
+  .cell.gomode img { width: 100%; height: 100%; }
+  @keyframes gobox { 0%,100% { box-shadow: 0 0 4px 0 rgba(255,40,40,.5); } 50% { box-shadow: 0 0 14px 3px rgba(255,40,40,.95); } }
+</style>
+</head>
+<body>
+<script src="race_mode.js"></script>
+<header>
+  <span title="clic gauche +, clic droit −"><button id="home" title="Revenir au choix du jeu" onclick="location.href='index.html'">◀ Autre tracker</button> <b>WillxTracker</b> · DK64</span>
+  <span><span id="objsize" title="Taille des cases d'objets">Objets <button data-obj="-5">−</button> <b></b> <button data-obj="5">+</button></span> <button id="togglemap" class="tgl" title="Afficher / masquer la carte">Carte : OFF</button> <button id="togglehint" class="tgl" title="Afficher / masquer Hint (notes)">Hint</button> <button id="auto">Auto-tracking : OFF</button> <button id="lock" title="Verrouiller / déverrouiller le déplacement des onglets">🔒</button> <button id="resetorder" title="Remettre les onglets dans l'ordre d'origine" style="display:none">Ordre initial</button> <button id="theme" title="Thèmes et couleurs">Thème</button> <button id="reset" title="Tout réinitialiser">Reset</button></span>
+</header>
+<div id="themepanel"></div>
+<div id="wrap">
+  <div id="app">
+    <section id="sec-kongs"><div class="panel kongs"><h3>Donkey Kong 64</h3></div></section>
+    <section id="sec-moves"><div class="panel moves"><h3>Mouvements</h3></div></section>
+    <section id="sec-keys"><div class="panel keys"><h3>Clés et niveaux</h3></div></section>
+    <section id="sec-items"><div class="panel items"><h3>Objets</h3></div></section>
+    <section id="sec-hints"><div class="hintgrid" id="g-hint"></div></section>
+  </div>
+  <div id="mappanel"></div>
+</div>
+
+<script>
+// Images et table mémoire : GSTHD_DK64 (JXJacob, MIT).
+const KEY = "willxtracker.dk64.v1";
+let state = {};
+try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { state = {}; }
+const save = () => { localStorage.setItem(KEY, JSON.stringify(state)); window.DK64_MAP?.refresh(); };
+const DRAW = {}, MAX = {};
+const IMG = f => `items/dk64/${f}.png`;
+const panel = name => document.querySelector(".panel." + name);
+const turn = (id, max, d) => { state[id] = ((state[id] || 0) + d + max + 1) % (max + 1); save(); };
+function bind(c, up, down) {
+  c.addEventListener("click", up);
+  c.addEventListener("contextmenu", e => { e.preventDefault(); down(); });
+  c.addEventListener("wheel", e => { e.preventDefault(); (e.deltaY < 0 ? up : down)(e); }, { passive: false });
+}
+function row(box) { const r = document.createElement("div"); r.className = "row"; panel(box).appendChild(r); return r; }
+function cell(parent, name) { const c = document.createElement("div"); c.className = "cell"; c.title = name; parent.appendChild(c); return c; }
+
+// objet à étapes : images[] (0 = éteint)
+function item(parent, id, name, images) {
+  const c = cell(parent, name);
+  c.innerHTML = `<img alt="">`;
+  const img = c.firstChild;
+  const draw = () => {
+    const v = Math.min(state[id] || 0, images.length);
+    img.src = IMG(images[Math.max(0, v - 1)]);
+    img.classList.toggle("off", !v);
+  };
+  const step = d => { turn(id, images.length, d); draw(); };
+  DRAW[id] = draw; MAX[id] = images.length;
+  bind(c, () => step(1), () => step(-1));
+  draw();
+}
+// compteur 0..max (Maj+clic = ±10)
+function count(parent, id, name, image, max) {
+  const c = cell(parent, name);
+  c.innerHTML = `<img alt="" src="${IMG(image)}"><span class="badge"></span>`;
+  const draw = () => {
+    const v = state[id] || 0;
+    c.firstChild.classList.toggle("off", !v);
+    c.lastChild.textContent = v || "";
+    c.lastChild.classList.toggle("max", v === max);
+  };
+  const step = (d, big) => {
+    if (big) { state[id] = Math.max(0, Math.min(max, (state[id] || 0) + d * 10)); save(); } else turn(id, max, d);
+    draw();
+  };
+  DRAW[id] = draw; MAX[id] = max;
+  c.addEventListener("click", e => step(1, e.shiftKey));
+  c.addEventListener("contextmenu", e => { e.preventDefault(); step(-1, e.shiftKey); });
+  c.addEventListener("wheel", e => { e.preventDefault(); step(e.deltaY < 0 ? 1 : -1, e.shiftKey); }, { passive: false });
+  draw();
+}
+// clé : clic = obtenue ; clic droit / molette = niveau qu'elle indique
+const LEVELS = ["????", "JAPES", "AZTEC", "FCTRY", "GLEON", "FOREST", "CAVES", "CASTLE"];
+function key(parent, n) {
+  const id = "key" + n, c = cell(parent, "Clé " + n + " (clic droit : niveau)");
+  c.innerHTML = `<img alt="" src="${IMG("k" + n)}"><span class="tag"></span>`;
+  const draw = () => {
+    c.firstChild.classList.toggle("off", !state[id]);
+    c.lastChild.textContent = LEVELS[state["lvl_" + id] || 0];
+  };
+  const move = d => { turn("lvl_" + id, LEVELS.length - 1, d); draw(); };
+  DRAW[id] = draw; MAX[id] = 1;
+  c.addEventListener("click", () => { turn(id, 1, 1); draw(); });
+  c.addEventListener("contextmenu", e => { e.preventDefault(); move(1); });
+  c.addEventListener("wheel", e => { e.preventDefault(); move(e.deltaY < 0 ? 1 : -1); }, { passive: false });
+  draw();
+}
+
+// ---------- Kongs : le singe et ses cinq objets ----------
+const KONGS = [["dk", "Donkey Kong", ["Gorilla Grab", "Baboon Blast", "Strong Kong", "Coconut Shooter", "Bongos"]],
+  ["diddy", "Diddy Kong", ["Chimpy Charge", "Simian Spring", "Rocketbarrel Boost", "Peanut Popguns", "Guitare"]],
+  ["lanky", "Lanky Kong", ["Orangstand", "Baboon Balloon", "Orangsprint", "Grape Shooter", "Trombone"]],
+  ["tiny", "Tiny Kong", ["Ponytail Twirl", "Monkeyport", "Mini Monkey", "Feather Bow", "Saxophone"]],
+  ["chunky", "Chunky Kong", ["Primate Punch", "Gorilla Gone", "Hunky Chunky", "Pineapple Launcher", "Triangle"]]];
+KONGS.forEach(([k, name, moves]) => {
+  const r = row("kongs");
+  item(r, k + "_kong", name, [k]);
+  [["move", `${k}_move`], ["pad", `${k}pad`], ["barrel", `${k}barrel`], ["gun", `${k}_gun`], ["instrument", `${k}_inst`]]
+    .forEach(([id, img], i) => item(r, `${k}_${id}`, moves[i], [img]));
+});
+
+// Go Mode : l'image se choisit dans le menu Thème
+const GOMODE_IMG = (() => {
+  const c = cell(panel("kongs"), "Go Mode");
+  c.classList.add("gomode");
+  c.innerHTML = `<img alt=""><span class="gotext">GO<br>MODE</span>`;
+  const draw = () => c.classList.toggle("off", !state.gomode);
+  bind(c, () => { turn("gomode", 1, 1); draw(); }, () => { turn("gomode", 1, -1); draw(); });
+  draw();
+  return { dk: c.firstChild };
+})();
+
+// ---------- Mouvements partagés et commerçants ----------
+let r = row("moves");
+item(r, "prog_slam", "Simian Slam (vert, bleu, rouge)", ["slam1", "slam2", "slam3"]);
+item(r, "homing_ammo", "Munitions à tête chercheuse", ["homing"]);
+item(r, "sniper_scope", "Lunette de visée", ["sniper"]);
+item(r, "fairy_camera", "Appareil photo à fées", ["film"]);
+item(r, "shockwave", "Onde de choc", ["shockwave"]);
+r = row("moves");
+item(r, "diving", "Plongée", ["swim"]);
+item(r, "oranges", "Lancer d'oranges", ["orange"]);
+item(r, "barrels", "Lancer de tonneaux", ["barrel2"]);
+item(r, "vines", "Lianes", ["vine"]);
+item(r, "climbing", "Escalade", ["climb"]);
+r = row("moves");
+item(r, "cranky_keeper", "Cranky", ["cranky"]);
+item(r, "funky_keeper", "Funky", ["funky"]);
+item(r, "candy_keeper", "Candy", ["candy"]);
+item(r, "snide_keeper", "Snide", ["snides"]);
+
+// ---------- Clés ----------
+r = row("keys");
+for (let n = 1; n <= 8; n++) key(r, n);
+
+// ---------- Objets à compter ----------
+r = row("items");
+count(r, "total_gbs", "Golden Bananas (Maj+clic = ±10)", "GB", 201);
+count(r, "total_medals", "Banana Medals (Maj+clic = ±10)", "bananamedal", 45);
+count(r, "total_fairies", "Banana Fairies", "fairy", 20);
+count(r, "total_crowns", "Battle Crowns", "crown", 10);
+count(r, "total_pearls", "Perles", "pearl", 5);
+count(r, "total_rainbow_coins", "Rainbow Coins", "rainbowcoin", 16);
+r = row("items");
+KONGS.forEach(([k, name]) => count(r, k + "_total_bps", "Plans de " + name, k + "_bp", 8));
+const gap = document.createElement("span"); gap.className = "sep"; r.appendChild(gap);
+item(r, "bean", "Haricot", ["bean"]);
+item(r, "nintendo_coin", "Pièce Nintendo", ["n64_coin"]);
+item(r, "rareware_coin", "Pièce Rareware", ["rareware_coin"]);
+
+// ---------- Auto-tracking N64 (BizHawk) via lua/dk64_autotracker.lua ----------
+// Le script écrit : version du randomizer (1 o), compteurs du randomizer (0x20 o), drapeaux 0x7ECEA0 (0x90 o),
+// données des Kongs 0x7FC950 (0x1D0 o). On ne décoche jamais rien tout seul.
+const ZONES = [[0x7ECEA0, 0x90, 0x21], [0x7FC950, 0x1D0, 0xB1]];   // [adresse, taille, position dans le relevé]
+function readGame(hex) {
+  const byte = i => parseInt(hex.substr(i * 2, 2), 16);
+  const version = byte(0);
+  const read = (addr, bits, pointer) => {
+    let at = pointer ? 1 + addr : -1;
+    if (!pointer) for (const [start, size, offset] of ZONES) if (addr >= start && addr < start + size) at = offset + addr - start;
+    if (at < 0) return null;
+    return bits === 16 ? byte(at) * 256 + byte(at + 1) : byte(at);
+  };
+  // comme GSTHD : pour un même nom (ou un même groupe compté), seule la version la plus récente compte
+  const keyOf = row => (row[5] ? row[6] || row[0] : row[0]);
+  const usable = DK64_MEMORY.filter(row => row[7] <= version), newest = {};
+  usable.forEach(row => { newest[keyOf(row)] = Math.max(newest[keyOf(row)] || 0, row[7]); });
+  const values = {};
+  for (const row of usable) {
+    const [name, addr, bits, mask, offset, counted, , ver, pointer] = row, id = keyOf(row);
+    if (ver !== newest[id]) continue;
+    const got = read(addr, bits, pointer);
+    if (got === null) continue;
+    if (counted) values[id] = (values[id] || 0) + (mask ? ((got & mask) ? 1 + offset : 0) : got + offset);
+    else if (!mask) values[id] = got + offset;
+    else if ((got & mask) === mask) values[id] = 1 + offset;
+  }
+  return values;
+}
+
+const AUTO_PREF = "willxtracker.dk64.auto";
+const autoBtn = document.getElementById("auto");
+const AUTO = { on: false, last: {}, timer: null, busy: false };
+function autoApply(values) {
+  let changed = 0;
+  Object.entries(values).forEach(([id, v]) => {
+    if (!DRAW[id]) return;
+    const prev = AUTO.last[id], have = state[id] || 0;
+    AUTO.last[id] = v;
+    if (v === prev || !v) return;
+    const next = Math.min(Math.max(have, v), MAX[id]);
+    if (next === have) return;
+    state[id] = next;
+    DRAW[id](); changed++;
+  });
+  if (changed) save();
+}
+function autoStatus(text, level, tip) {   // level : off | ok | wait | err
+  autoBtn.textContent = text;
+  autoBtn.style.background = level === "ok" ? "#2f6b34" : level === "wait" ? "#8a6a1c" : level === "err" ? "#7a2a2a" : "";
+  if (tip !== undefined) autoBtn.title = tip;
+}
+async function autoTick() {
+  if (!AUTO.on || AUTO.busy) return;
+  AUTO.busy = true;
+  try {
+    const r = await fetch("dk64", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    const s = await r.json();
+    if (!AUTO.on) return;
+    if (!s.fresh) autoStatus("Auto-tracking : ON · script Lua absent", "wait", "Charge lua\\dk64_autotracker.lua dans BizHawk et laisse le jeu tourner.");
+    else if (s.mode !== 6) autoStatus("Auto-tracking : ON · en attente d'une partie", "wait", "Script Lua connecté.");
+    else {
+      autoApply(readGame(s.ram));
+      window.DK64_MAP?.applyFlags(s.ram);
+      autoStatus("Auto-tracking : ON · jeu connecté", "ok", "Clic pour désactiver");
+    }
+  } catch {
+    if (AUTO.on) autoStatus("Auto-tracking : ON · tracker injoignable", "err", "L'auto-tracking fonctionne dans WillxTracker.exe.");
+  } finally { AUTO.busy = false; }
+}
+function setAuto(on) {
+  AUTO.on = on; localStorage.setItem(AUTO_PREF, on ? "1" : "0");
+  clearInterval(AUTO.timer); AUTO.timer = null;
+  if (on) { AUTO.last = {}; window.DK64_MAP?.resetFlags(); autoStatus("Auto-tracking : ON · connexion…", "wait", ""); autoTick(); AUTO.timer = setInterval(autoTick, 1000); }
+  else autoStatus("Auto-tracking : OFF", "off", "Auto-tracking (script Lua) : clic pour activer");
+}
+autoBtn.addEventListener("click", () => setAuto(!AUTO.on));
+
+document.getElementById("reset").addEventListener("click", async () => {
+  if (!await askConfirm("Tout réinitialiser ?")) return;
+  state = {}; save(); location.reload();
+});
+</script>
+<script src="dk64_data.js"></script>
+<script src="dk64_map_data.js"></script>
+<script src="dk64_logic.js"></script>
+<script src="dk64_map.js"></script>
+<script>if (!window.raceMode) setAuto(localStorage.getItem(AUTO_PREF) === "1");</script>
+<script src="dk64_ui.js"></script>
+<script src="options_btn.js"></script>
+<script src="ap_client.js"></script>
+</body>
+</html>

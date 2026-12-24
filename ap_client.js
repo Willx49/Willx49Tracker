@@ -460,7 +460,54 @@
 
   // ---------- un adaptateur par page ----------
   // keys(liste de checks) -> cases de la carte : sert à ne montrer que les checks de la seed (ap_seed.js)
+  // ---------- Donkey Kong 64 (DK64 Randomizer) : noms d'objets de randomizer/Lists/Item.py ----------
+  const DK64_ITEMS = {
+    donkey: "dk_kong", diddy: "diddy_kong", lanky: "lanky_kong", tiny: "tiny_kong", chunky: "chunky_kong",
+    "Gorilla Grab": "dk_move", "Baboon Blast": "dk_pad", "Strong Kong": "dk_barrel", "Chimpy Charge": "diddy_move",
+    "Simian Spring": "diddy_pad", "Rocketbarrel Boost": "diddy_barrel", Orangstand: "lanky_move", "Baboon Balloon": "lanky_pad",
+    "Orangstand Sprint": "lanky_barrel", "Pony Tail Twirl": "tiny_move", Monkeyport: "tiny_pad", "Mini Monkey": "tiny_barrel",
+    "Primate Punch": "chunky_move", "Gorilla Gone": "chunky_pad", "Hunky Chunky": "chunky_barrel", Coconut: "dk_gun",
+    Peanut: "diddy_gun", Grape: "lanky_gun", Feather: "tiny_gun", Pineapple: "chunky_gun", Bongos: "dk_instrument",
+    Guitar: "diddy_instrument", Trombone: "lanky_instrument", Saxophone: "tiny_instrument", Triangle: "chunky_instrument",
+    Vines: "vines", Diving: "diving", Oranges: "oranges", Barrels: "barrels", Climbing: "climbing", "Fairy Camera": "fairy_camera",
+    Shockwave: "shockwave", "Sniper Sight": "sniper_scope", "Homing Ammo": "homing_ammo", "Progressive Slam": "prog_slam",
+    Cranky: "cranky_keeper", Funky: "funky_keeper", Candy: "candy_keeper", Snide: "snide_keeper", "Nintendo Coin": "nintendo_coin",
+    "Rareware Coin": "rareware_coin", "The Bean": "bean", "Golden Banana": "total_gbs", "Banana Medal": "total_medals",
+    "Banana Fairy": "total_fairies", "Battle Crown": "total_crowns", Pearl: "total_pearls", "Rainbow Coin": "total_rainbow_coins",
+  };
+  for (let n = 1; n <= 8; n++) DK64_ITEMS["Key " + n] = "key" + n;
+  function dk64Items(c) {
+    const out = {};
+    for (const [name, id] of Object.entries(DK64_ITEMS)) put_(out, id, has(c, name));
+    if (has(c, "Camera and Shockwave")) out.fairy_camera = out.shockwave = 1;
+    // plans : « Donkey Blueprint » ou un par niveau (« Jungle Japes Donkey Blueprint »)
+    for (const [kong, id] of [["donkey", "dk"], ["diddy", "diddy"], ["lanky", "lanky"], ["tiny", "tiny"], ["chunky", "chunky"]])
+      put_(out, id + "_total_bps", [...c].reduce((n, [name, k]) => (name.endsWith(kong + "blueprint") ? n + k : n), 0));
+    for (const [id, v] of Object.entries(out)) {
+      if (!DRAW[id]) continue;
+      const next = Math.max(state[id] || 0, Math.min(v, MAX[id]));
+      if (next !== (state[id] || 0)) { state[id] = next; DRAW[id](); }
+    }
+    // sans case dans le tracker, mais la logique de la carte en a besoin
+    state.ap_cannons = has(c, "Cannons"); state.ap_day = has(c, "Day"); state.ap_night = has(c, "Night");
+    save();
+  }
+
   const ADAPTERS = {
+    dk64: () => ({ games: ["Donkey Kong 64"], slotData: true,
+      // réglages de la seed pour la logique de la carte, et liste de ses checks
+      ready: names => {
+        const seed = window.DK64_LOGIC?.readSeed(slotData), ids = window.DK64_MAP_DATA?.names || {};
+        if (seed) { seed.checks = names.map(n => ids[n]).filter(Boolean); state.ap = seed; } else delete state.ap;
+        save();
+      },
+      items: dk64Items,
+      checks: list => {
+        const ids = window.DK64_MAP_DATA?.names || {};
+        list.forEach(l => { if (ids[l.name]) state["done_" + ids[l.name]] = 1; });
+        save();
+      },
+      leave: () => { delete state.ap; save(); } }),
     ootr: () => ({ games: ["Ocarina of Time", "Ship of Harkinian"],
       items: c => setCells(ootItems(game === "Ship of Harkinian" ? sohCounts(c) : c, false)),
       checks: list => {

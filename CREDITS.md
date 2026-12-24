@@ -12,6 +12,9 @@ WillxTracker réutilise le travail de plusieurs projets communautaires. Les text
 | WWR | ww-poptracker 1.3.0 | Mysteryem, Ouro, Thomas Barlow | MIT |
 | WWR | wwrando ; préréglages d'Archipelago | tanjo3 et collaborateurs | MIT (préréglages) |
 | OOTxMM | Disposition du modèle « OoTxMM » de LinSoTracker | LinSoraK et Kiwi | à confirmer |
+| DK64 | GSTHD_DK64 : images des objets et table mémoire de l'auto-tracking | JXJacob ; GSTHD de Hapax, Drekorig | MIT |
+| DK64 | dk64pt : cartes, emplacements et logique (traduite en JavaScript) | UmedMuzl (disposition : Schwartz Gandhi) | MIT |
+| DK64 | DK64 Randomizer : logique et drapeaux des checks | DK64 Randomizer Dev Team (2dos) | MIT |
 | OOTxMM | ootmm-tracker : adresses des sauvegardes d'OoTMM en mémoire | Artiria (Juan Ramos Ruiz) | MIT |
 | OOTxMM | Logique et liste des checks d'OoTMM (ootxmm_data.js) | OoTMM Team | MIT |
 | MMR | Majora's Mask AP PopTracker 0.9.5.3 | Seto, maintenu par G4M3R L1F3 | MIT |
