@@ -9,13 +9,14 @@
   body { margin: 0; background: #000; color: #eee; font-family: "Segoe UI", sans-serif; overflow-x: hidden; }
   header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; padding: 5px 8px; background: #151515; font-size: 13px; }
   header button { background: #2a2a2a; color: #eee; border: 1px solid #555; border-radius: 5px; padding: 3px 9px; font: inherit; cursor: pointer; }
-  #layout { display: flex; justify-content: center; align-items: flex-start; flex-wrap: wrap; }
-  #stage { position: relative; width: 609px; height: 872px; flex: none; }
+  .stage { position: relative; width: 609px; }
+  #stage-oot { height: 416px; }
+  #stage-mm { height: 454px; }
 
   .game, .box, .cell, .title, .sub { position: absolute; }
   .game { left: 14px; width: 581px; border: 1px solid #0008; }
-  .game.oot { top: 14px; height: 402px; background: linear-gradient(#5a4426, #3d2f1c); box-shadow: inset 0 0 0 2px #8a6d3d; }
-  .game.mm { top: 420px; height: 440px; background: linear-gradient(#135a4d, #0b3b35); box-shadow: inset 0 0 0 2px #2f8f7a; }
+  .game.oot { height: 402px; }
+  .game.mm { height: 440px; }
   .box { border-radius: 9px; border: 2px solid #e9dcc0; background: #0003; box-shadow: 0 0 0 2px #0007; }
   .box.mm { border-color: #cfe9df; }
   .box.narrow h3 { font-size: 11px; letter-spacing: 0; left: -6px; right: -6px; }
@@ -41,9 +42,17 @@
 <script src="race_mode.js"></script>
 <header>
   <span title="clic gauche +, clic droit −"><button id="home" title="Revenir au choix du jeu" onclick="location.href='index.html'">◀ Autre tracker</button> <b>WillxTracker</b> · OOTxMM</span>
-  <span><button id="togglemap">Carte : OFF</button> <button id="auto">Auto-tracking : OFF</button> <button id="reset" title="Tout réinitialiser">Reset</button></span>
+  <span><span id="objsize" title="Taille des cases d'objets">Objets <button data-obj="-5">−</button> <b></b> <button data-obj="5">+</button></span> <button id="togglemap" class="tgl" title="Afficher / masquer la carte">Carte : OFF</button> <button id="togglehint" class="tgl" title="Afficher / masquer Hint (notes)">Hint</button> <button id="auto">Auto-tracking : OFF</button> <button id="lock" title="Verrouiller / déverrouiller le déplacement des onglets">🔒</button> <button id="resetorder" title="Remettre les onglets dans l'ordre d'origine" style="display:none">Ordre initial</button> <button id="theme" title="Thèmes et couleurs">Thème</button> <button id="reset" title="Tout réinitialiser">Reset</button></span>
 </header>
-<div id="layout"><div id="stage"></div><div id="mappanel"></div></div>
+<div id="themepanel"></div>
+<div id="wrap">
+  <div id="app">
+    <section id="sec-oot"><div class="stage" id="stage-oot"></div></section>
+    <section id="sec-mm"><div class="stage" id="stage-mm"></div></section>
+    <section id="sec-hints"><div class="hintgrid" id="g-hint"></div></section>
+  </div>
+  <div id="mappanel"></div>
+</div>
 
 
 <script>
@@ -52,14 +61,15 @@ const KEY = "willxtracker.ootxmm.v1";
 let state = {};
 try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { state = {}; }
 const save = () => { localStorage.setItem(KEY, JSON.stringify(state)); window.OOTXMM_MAP?.refresh(); };
-const stage = document.getElementById("stage");
+const STAGES = [document.getElementById("stage-oot"), document.getElementById("stage-mm")];
 const DRAW = {}, MAX = {};   // pour l'auto-tracking : redessin et valeur maximale de chaque case
 const O = f => `items/ootr/${f}.png`, M = f => `items/mm/${f}.png`;
 
 function el(tag, cls, x, y, html = "") {
   const e = document.createElement(tag);
-  e.className = cls; e.style.left = x + "px"; e.style.top = y + "px"; e.innerHTML = html;
-  stage.appendChild(e);
+  const mm = y >= 418 ? 1 : 0;   // les positions du modèle : OoT en haut, Majora en dessous
+  e.className = cls; e.style.left = x + "px"; e.style.top = y - (mm ? 413 : 7) + "px"; e.innerHTML = html;
+  STAGES[mm].appendChild(e);
   return e;
 }
 function box(game, title, x, y, w, h) {
@@ -446,18 +456,6 @@ function setAuto(on) {
 autoBtn.addEventListener("click", () => setAuto(!AUTO.on));
 if (!window.raceMode) setAuto(localStorage.getItem(AUTO_PREF) === "1");
 
-// la page entière rétrécit ou grandit avec la fenêtre
-const header = document.querySelector("header");
-function fitToWindow() {
-  stage.style.zoom = 1;
-  const w = document.documentElement.clientWidth, h = (innerHeight - header.offsetHeight) / 872;
-  // avec la carte : côte à côte si la fenêtre est assez large, sinon la carte passe sous le tracker
-  const side = document.body.classList.contains("withmap") && w >= 800;
-  stage.style.zoom = Math.max(.3, Math.min(side ? w * .45 / 609 : w / 609, h));
-}
-addEventListener("resize", fitToWindow);
-fitToWindow();
-
 document.getElementById("reset").addEventListener("click", async () => {
   if (!await askConfirm("Tout réinitialiser ?")) return;
   state = {}; save(); location.reload();
@@ -466,6 +464,7 @@ document.getElementById("reset").addEventListener("click", async () => {
 <script src="ootxmm_data.js"></script>
 <script src="ootxmm_logic.js"></script>
 <script src="ootxmm_map.js"></script>
+<script src="ootxmm_ui.js"></script>
 <script src="options_btn.js"></script>
 </body>
 </html>

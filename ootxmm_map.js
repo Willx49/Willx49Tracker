@@ -150,9 +150,11 @@
   document.head.appendChild(style);
 
   const panel = document.getElementById("mappanel");
-  panel.innerHTML = `<div id="mapcats"></div><small>Logique d'OoTMM avec les réglages par défaut.</small>
-    <div class="mapbox" id="map-oot"><img alt="Hyrule" src="items/ootr/map/overworld.jpg"></div>
-    <div class="mapbox" id="map-mm"><img alt="Termina" src="items/mm/map/overworld.png"></div><div id="checks"></div>`;
+  panel.innerHTML = `<div id="mapbar"><span title="Taille de la carte dans la place qui lui reste">Carte <button type="button" data-size="-5">−</button> <b></b> <button type="button" data-size="5">+</button></span>
+    <label>Place <select><option value="right">À droite</option><option value="left">À gauche</option><option value="top">En haut</option><option value="bottom">En bas</option></select></label>
+    <button type="button" id="maplock" title="Verrouiller la taille et la place de la carte"></button></div><div id="mapcats"></div><small>Logique d'OoTMM avec les réglages par défaut.</small>
+    <div id="maps"><div class="mapbox" id="map-oot"><img alt="Hyrule" src="items/ootr/map/overworld.jpg"></div>
+    <div class="mapbox" id="map-mm"><img alt="Termina" src="items/mm/map/overworld.png"></div></div><div id="checks"></div>`;
   for (const [id, label] of CATS) {
     const l = document.createElement("label");
     l.innerHTML = `<input type="checkbox"> <span></span>`;
@@ -216,6 +218,7 @@
   function show(on) {
     document.body.classList.toggle("withmap", on);
     button.textContent = on ? "Carte : ON" : "Carte : OFF";
+    button.classList.toggle("active", on);
     localStorage.setItem(SHOW_KEY, on ? "1" : "0");
     window.dispatchEvent(new Event("resize"));
     refresh();

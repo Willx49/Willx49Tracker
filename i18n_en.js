@@ -1318,5 +1318,8 @@ window.WT_EN = {
 "Vaches": "Cows",
 "Herbe, pots…": "Grass, pots…",
 "Divers": "Other",
-"Auto-tracking : ON · script Lua à recharger": "Auto-tracking: ON \u00b7 reload the Lua script"
+"Auto-tracking : ON · script Lua à recharger": "Auto-tracking: ON \u00b7 reload the Lua script",
+"Monter": "Move up",
+"Descendre": "Move down",
+"Autre": "Other"
 };
