@@ -95,7 +95,7 @@ window.WT_EN = {
 "Verrouiller / déverrouiller le déplacement des onglets": "Lock / unlock tab moving",
 "Remettre les onglets dans l'ordre d'origine": "Put the tabs back in their original order",
 "Thèmes et couleurs": "Themes and colors",
-"Taille des cases d'objets": "Item cell size", "Taille des images": "Image size",
+"Taille des cases d'objets": "Item cell size", "Carrés": "Squares", "Taille des carrés de la carte": "Map square size", "Taille des images": "Image size",
 "Lua (émulateur)": "Lua (emulator)",
 "Erreur en cochant le tracker :": "Error while checking the tracker:",
 "Coche les objets et les checks depuis le serveur Archipelago": "Checks off items and checks from the Archipelago server",

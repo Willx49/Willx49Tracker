@@ -283,20 +283,26 @@
   // « Objets » : part de la largeur de la fenêtre prise par le tracker, retenue à part selon la place de la carte.
   // « Carte » : 100 % = carte entière visible ; au-delà, elle dépasse et on la fait défiler.
   const PREFS = "willxtracker.ttyd.sizes";
-  const prefs = { objFull: 100, objSide: 38, objStrip: 100, map: 100, dock: "right", locked: false, cell: 44, ...read(PREFS, {}) };
+  const prefs = { objFull: 100, objSide: 38, objStrip: 100, map: 100, dot: 100, dock: "right", locked: false, cell: 44, ...read(PREFS, {}) };
   const objBox = document.getElementById("objsize"), mapBar = document.getElementById("mapbar");
   const sizeBtns = [...mapBar.querySelectorAll("[data-size]")], dock = mapBar.querySelector("select"), mapLock = mapBar.querySelector("#maplock");
   dock.value = prefs.dock;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const snap = (v, step) => (step > 0 ? Math.floor(v / step + 1) : Math.ceil(v / -step - 1)) * Math.abs(step);   // cran rond suivant ou précédent
   let objKey = "objFull";
   objBox.querySelectorAll("button").forEach(btn => btn.addEventListener("click", () => {
-    prefs[objKey] = clamp(prefs[objKey] + +btn.dataset.obj, 20, objKey === "objSide" ? 75 : 100); write(PREFS, prefs); fit();
+    prefs[objKey] = clamp(snap(prefs[objKey], +btn.dataset.obj), 20, 100); write(PREFS, prefs); fit();
   }));
-  sizeBtns.forEach(btn => btn.addEventListener("click", () => { prefs.map = clamp(prefs.map + 2 * +btn.dataset.size, 30, 400); write(PREFS, prefs); fit(); }));
+  sizeBtns.forEach(btn => btn.addEventListener("click", () => { prefs.map = clamp(snap(prefs.map, 2 * +btn.dataset.size), 30, 400); write(PREFS, prefs); fit(); }));
   dock.addEventListener("change", () => { prefs.dock = dock.value; write(PREFS, prefs); fit(); });
   mapLock.addEventListener("click", () => { prefs.locked = !prefs.locked; write(PREFS, prefs); fit(); });
 
   // « Images », comme Z2R : au-delà de 44 px les cases grossissent dans les onglets ; en dessous, tout rapetisse sans se replacer.
+  // « Carrés » : taille des carrés de checks posés sur la carte
+  mapBar.insertAdjacentHTML("beforeend", ` <span id="dotsize" title="Taille des carrés de la carte" style="white-space:nowrap">Carrés <button type="button" data-dot="-25">−</button> <b></b> <button type="button" data-dot="25">+</button></span>`);
+  const dotBox = mapBar.querySelector("#dotsize");
+  dotBox.querySelectorAll("button").forEach(btn => btn.addEventListener("click", () => { prefs.dot = clamp(prefs.dot + +btn.dataset.dot, 50, 300); write(PREFS, prefs); fit(); }));
+
   const imgBox = document.getElementById("imgsize");
   imgBox.querySelectorAll("button").forEach(btn => btn.addEventListener("click", () => { prefs.cell = clamp(prefs.cell + 4 * +btn.dataset.img, 24, 96); write(PREFS, prefs); fit(); }));
 
@@ -316,6 +322,8 @@
     objBox.querySelector("b").textContent = prefs[objKey] + "%";
     mapBar.querySelector("b").textContent = prefs.map + "%";
     imgBox.querySelector("b").textContent = prefs.cell + "px";
+    dotBox.querySelector("b").textContent = prefs.dot + "%";
+    document.documentElement.style.setProperty("--dot", prefs.dot / 100);
     document.documentElement.style.setProperty("--cell", Math.max(44, prefs.cell) + "px");
     sizeBtns.forEach(btn => { btn.disabled = prefs.locked; });
     dock.disabled = prefs.locked;

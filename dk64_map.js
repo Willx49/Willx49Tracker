@@ -34,7 +34,7 @@
     #mapnav button, #mapnav select { background: #2a2a2a; color: #eee; border: 1px solid #555; border-radius: 4px; cursor: pointer; font: inherit; padding: 2px 8px; }
     .mapbox { position: relative; margin: 6px auto 0; width: 100%; max-width: max(360px, calc((100vh - 170px) * var(--ratio, 1))); border: 2px solid #555; border-radius: 6px; overflow: hidden; }
     .mapbox img { display: block; width: 100%; }
-    .mark { position: absolute; transform: translate(-50%, -50%); min-width: 16px; height: 16px; padding: 0 2px; border-radius: 4px; border: 2px solid #000;
+    .mark { position: absolute; transform: translate(-50%, -50%) scale(var(--dot, 1)); min-width: 16px; height: 16px; padding: 0 2px; border-radius: 4px; border: 2px solid #000;
       font: bold 10px/12px "Segoe UI", sans-serif; text-align: center; color: #000; cursor: pointer; }
     .mark.all { background: #3ddc4a; } .mark.some { background: #ffb21c; } .mark.none { background: #e0453a; color: #fff; }
     .mark.done { background: #777; opacity: .55; } .mark.sel { outline: 3px solid #fff; z-index: 2; }

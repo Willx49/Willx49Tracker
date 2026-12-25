@@ -268,16 +268,22 @@
 
   // ---------- Tailles : cases d'objets, carte, place de la carte ----------
   const PREFS = "willxtracker.dk64.sizes";
-  const prefs = { obj: 100, map: 100, dock: "right", locked: false, cell: 44, ...read(PREFS, {}) };
+  const prefs = { obj: 100, map: 100, dot: 100, dock: "right", locked: false, cell: 44, ...read(PREFS, {}) };
   const objBox = document.getElementById("objsize"), mapBar = document.getElementById("mapbar");
   const sizeBtns = mapBar ? [...mapBar.querySelectorAll("[data-size]")] : [], dock = mapBar?.querySelector("select"), mapLock = mapBar?.querySelector("#maplock");
   if (dock) dock.value = prefs.dock;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const snap = (v, step) => (step > 0 ? Math.floor(v / step + 1) : Math.ceil(v / -step - 1)) * Math.abs(step);   // cran rond suivant ou précédent
   // « px », comme les autres trackers : au-delà de 44 px les cases grossissent dans les onglets ; en dessous, tout rapetisse sans se replacer.
+  // « Carrés » : taille des carrés de checks posés sur la carte
+  mapBar.insertAdjacentHTML("beforeend", ` <span id="dotsize" title="Taille des carrés de la carte" style="white-space:nowrap">Carrés <button type="button" data-dot="-25">−</button> <b></b> <button type="button" data-dot="25">+</button></span>`);
+  const dotBox = mapBar.querySelector("#dotsize");
+  dotBox.querySelectorAll("button").forEach(btn => btn.addEventListener("click", () => { prefs.dot = clamp(prefs.dot + +btn.dataset.dot, 50, 300); write(PREFS, prefs); fit(); }));
+
   const imgBox = document.getElementById("imgsize");
   imgBox.querySelectorAll("button").forEach(btn => btn.addEventListener("click", () => { prefs.cell = clamp(prefs.cell + 4 * +btn.dataset.img, 24, 96); write(PREFS, prefs); fit(); }));
-  objBox.querySelectorAll("button").forEach(b => b.addEventListener("click", () => { prefs.obj = clamp(prefs.obj + +b.dataset.obj, 40, 250); write(PREFS, prefs); fit(); }));
-  sizeBtns.forEach(b => b.addEventListener("click", () => { prefs.map = clamp(prefs.map + +b.dataset.size, 30, 300); write(PREFS, prefs); fit(); }));
+  objBox.querySelectorAll("button").forEach(b => b.addEventListener("click", () => { prefs.obj = clamp(snap(prefs.obj, +b.dataset.obj), 40, 250); write(PREFS, prefs); fit(); }));
+  sizeBtns.forEach(b => b.addEventListener("click", () => { prefs.map = clamp(snap(prefs.map, +b.dataset.size), 30, 300); write(PREFS, prefs); fit(); }));
   dock?.addEventListener("change", () => { prefs.dock = dock.value; write(PREFS, prefs); fit(); });
   mapLock?.addEventListener("click", () => { prefs.locked = !prefs.locked; write(PREFS, prefs); fit(); });
 
@@ -285,6 +291,8 @@
   function fit() {
     objBox.querySelector("b").textContent = prefs.obj + "%";
     imgBox.querySelector("b").textContent = prefs.cell + "px";
+    dotBox.querySelector("b").textContent = prefs.dot + "%";
+    document.documentElement.style.setProperty("--dot", prefs.dot / 100);
     document.documentElement.style.setProperty("--cell", Math.max(44, prefs.cell) + "px");
     if (mapBar) {
       mapBar.querySelector("b").textContent = prefs.map + "%";

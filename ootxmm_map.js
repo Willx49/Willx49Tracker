@@ -137,7 +137,7 @@
     #mappanel label { margin-right: 10px; white-space: nowrap; cursor: pointer; }
     .mapbox { position: relative; margin: 6px auto 0; width: 100%; max-width: max(360px, calc((100vh - 130px) * .85)); border: 2px solid #555; border-radius: 6px; overflow: hidden; }
     .mapbox img { display: block; width: 100%; }
-    .mark { position: absolute; transform: translate(-50%, -50%); min-width: 20px; height: 20px; padding: 0 3px; border-radius: 4px; border: 2px solid #000;
+    .mark { position: absolute; transform: translate(-50%, -50%) scale(var(--dot, 1)); min-width: 20px; height: 20px; padding: 0 3px; border-radius: 4px; border: 2px solid #000;
       font: bold 11px/16px "Segoe UI", sans-serif; text-align: center; color: #000; cursor: pointer; }
     .mark.all { background: #3ddc4a; } .mark.some { background: #ffb21c; } .mark.none { background: #e0453a; color: #fff; }
     .mark.done { background: #777; opacity: .55; } .mark.sel { outline: 3px solid #fff; }
