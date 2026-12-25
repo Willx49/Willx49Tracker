@@ -323,8 +323,8 @@ count("fairy_stonetower", 545, 571, "Stone Tower : fées égarées", M("fairy_st
  ["epona", "eponas_song_edit", "Chant d'Epona"], ["nova", "new_wave_bossa_nova", "Bossa Nova des Flots"],
  ["soaring", "song_of_soaring_edit", "Chant de l'Envol"], ["elegy", "elegy_of_emptiness", "Élégie du Vide"],
  ["storms", "song_of_storms_edit", "Chant des Tempêtes"], ["oath", "oath_to_order", "Ode de l'Appel"]]
-  .forEach(([id, img, name], i) => item("mm_song_" + id, i % 2 ? 388 : 347, [652, 690, 727, 763, 799][Math.floor(i / 2)], name,
-    id === "lullaby" ? [M("lullaby_intro_edit"), M(img)] : [M(img)]));
+  .forEach(([id, img, name], i) => item("mm_song_" + id, i % 2 ? 388 : 347, [652, 690, 727, 763, 799][Math.floor(i / 2)], name + " (clic droit : ✔)",
+    id === "lullaby" ? [M("lullaby_intro_edit"), M(img)] : [M(img)], { check: true }));
 
 [["woodfall", "WOODFALL", "odolwas_remains", "Restes d'Odolwa", 1], ["snowhead", "SNOWHEAD", "gohts_remains", "Restes de Goht", 3],
  ["greatbay", "GREAT BAY", "gyorgs_remains", "Restes de Gyorg", 1], ["stonetower", "STONE TOWER", "twinmolds_remains", "Restes de Twinmold", 4]]
