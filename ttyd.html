@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WillxTracker – TTYD</title>
+<style>
+  * { box-sizing: border-box; user-select: none; }
+  body { margin: 0; background: #000; color: #eee; font-family: "Segoe UI", sans-serif; overflow-x: hidden; }
+  header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; padding: 5px 8px; background: #151515; font-size: 13px; }
+  header button { background: #2a2a2a; color: #eee; border: 1px solid #555; border-radius: 5px; padding: 3px 9px; font: inherit; cursor: pointer; }
+  .panel { position: relative; margin: 6px 14px; padding: 8px 10px 10px; border-radius: 6px; border: 1px solid #0008; }
+  .panel h3 { margin: 0 0 8px; text-align: center; font: bold 17px/22px Georgia, serif; text-transform: uppercase; letter-spacing: 1px; text-shadow: 0 0 4px #000, 1px 1px 0 #000, -1px -1px 0 #000; }
+  .row { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .row:first-of-type { margin-top: 0; }
+  .cell { position: relative; width: 44px; height: 44px; border-radius: 6px; background: #0006; box-shadow: inset 0 0 0 1px #ffffff26; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .cell:hover { background: #ffffff22; }
+  .cell img { width: 40px; height: 40px; object-fit: contain; pointer-events: none; }
+  .cell img.off { filter: grayscale(1) brightness(.4); }
+  .badge, .tag { position: absolute; pointer-events: none; font: bold 12px/1 "Segoe UI", sans-serif; color: #fff; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; }
+  .badge { right: 1px; bottom: 0; } .badge.max { color: #5dff5d; }
+  .tag { left: -4px; right: -4px; bottom: -3px; text-align: center; font-size: 10px; white-space: nowrap; }
+  .cell.gomode { position: absolute; right: 8px; top: 2px; width: 40px; height: 40px; }
+  .gotext { display: none; font: 900 11px/1.05 "Segoe UI", sans-serif; letter-spacing: 1px; text-align: center; color: #9a9a9a; pointer-events: none; }
+  .cell.gomode.off .gotext { display: block; }
+  .cell.gomode.off img { display: none; }
+  .cell.gomode:not(.off) { background: radial-gradient(circle, rgba(255,40,40,.35), rgba(0,0,0,.28) 70%); animation: gobox 1.2s ease-in-out infinite; }
+  .cell.gomode img { width: 100%; height: 100%; }
+  @keyframes gobox { 0%,100% { box-shadow: 0 0 4px 0 rgba(255,40,40,.5); } 50% { box-shadow: 0 0 14px 3px rgba(255,40,40,.95); } }
+</style>
+</head>
+<body>
+<script src="race_mode.js"></script>
+<header>
+  <span title="clic gauche +, clic droit −"><button id="home" title="Revenir au choix du jeu" onclick="location.href='index.html'">◀ Autre tracker</button> <b>WillxTracker</b> · TTYD</span>
+  <span><span id="objsize" title="Taille des cases d'objets">Objets <button data-obj="-5">−</button> <b></b> <button data-obj="5">+</button></span> <button id="togglemap" class="tgl" title="Afficher / masquer la carte">Carte : OFF</button> <button id="togglebadges" class="tgl" title="Afficher / masquer les badges">Badges</button> <button id="togglehint" class="tgl" title="Afficher / masquer Hint (notes)">Hint</button> <span id="apslot"></span> <button id="lock" title="Verrouiller / déverrouiller le déplacement des onglets">🔒</button> <button id="resetorder" title="Remettre les onglets dans l'ordre d'origine" style="display:none">Ordre initial</button> <button id="theme" title="Thèmes et couleurs">Thème</button> <button id="reset" title="Tout réinitialiser">Reset</button></span>
+</header>
+<div id="themepanel"></div>
+<div id="wrap">
+  <div id="app">
+    <section id="sec-stars"><div class="panel stars"><h3>Thousand-Year Door</h3></div></section>
+    <section id="sec-moves"><div class="panel moves"><h3>Capacités</h3></div></section>
+    <section id="sec-quest"><div class="panel quest"><h3>Objets de quête</h3></div></section>
+    <section id="sec-keys"><div class="panel keys"><h3>Clés</h3></div></section>
+    <section id="sec-badges"><div class="panel badges"><h3>Badges</h3></div></section>
+    <section id="sec-hints"><div class="hintgrid" id="g-hint"></div></section>
+  </div>
+  <div id="mappanel"></div>
+</div>
+
+<script src="ttyd_data.js"></script>
+<script>
+// Images et emplacements : pack PopTracker TTYD (ZobeePlays, earthor1, PillarAngel). Auto-tracking : Archipelago seulement.
+const KEY = "willxtracker.ttyd.v1";
+let state = {};
+try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { state = {}; }
+const save = () => { localStorage.setItem(KEY, JSON.stringify(state)); window.TTYD_MAP?.refresh(); };
+const DRAW = {}, MAX = {};
+const ITEM_ID = name => name.toLowerCase().replace(/[^a-z0-9]/g, "");
+const IMG = f => `items/ttyd/${encodeURIComponent(f)}.png`;
+const YOSHI = ["G", "R", "B", "O", "P", "D", "W"];   // couleur choisie dans la seed (yoshi_color)
+
+function cell(parent, name) { const c = document.createElement("div"); c.className = "cell"; c.title = name; parent.appendChild(c); return c; }
+
+// objet : une image = à cocher ou compteur (max > 1, Maj+clic = ±10) ; plusieurs = étapes (la 1re est acquise d'office)
+function item(parent, [name, images, max, tag]) {
+  const id = ITEM_ID(name), c = cell(parent, name), stages = images.length > 1, counter = !stages && max > 1;
+  c.innerHTML = `<img alt=""><span class="badge"></span>` + (tag ? `<span class="tag"></span>` : "");
+  const img = c.firstChild, badge = c.children[1];
+  if (tag) c.lastChild.textContent = tag;
+  const draw = () => {
+    const v = Math.min(state[id] || 0, max);
+    const src = IMG(id === "yoshi" ? YOSHI[state.ap?.yoshi_color || 0] + "Yoshi" : images[stages ? v : 0]);
+    if (img.getAttribute("src") !== src) img.src = src;
+    img.classList.toggle("off", !v && !stages);
+    badge.textContent = counter && v ? v : "";
+    badge.classList.toggle("max", v === max);
+  };
+  const step = (d, big) => {
+    if (big && counter) state[id] = Math.max(0, Math.min(max, (state[id] || 0) + d * 10));
+    else state[id] = ((state[id] || 0) + d + max + 1) % (max + 1);
+    draw(); save();
+  };
+  c.addEventListener("click", e => step(1, e.shiftKey));
+  c.addEventListener("contextmenu", e => { e.preventDefault(); step(-1, e.shiftKey); });
+  c.addEventListener("wheel", e => { e.preventDefault(); step(e.deltaY < 0 ? 1 : -1, e.shiftKey); }, { passive: false });
+  DRAW[id] = draw; MAX[id] = max;
+  draw();
+}
+for (const [group, rows] of Object.entries(TTYD_DATA.items)) {
+  const panel = document.querySelector(".panel." + (group === "partners" ? "stars" : group));
+  for (const list of rows) {
+    const r = document.createElement("div");
+    r.className = "row";
+    panel.appendChild(r);
+    list.forEach(def => item(r, def));
+  }
+}
+
+// Go Mode : l'image se choisit dans le menu Thème
+const GOMODE_IMG = (() => {
+  const c = cell(document.querySelector(".panel.stars"), "Go Mode");
+  c.classList.add("gomode");
+  c.innerHTML = `<img alt=""><span class="gotext">GO<br>MODE</span>`;
+  const draw = () => c.classList.toggle("off", !state.gomode);
+  const flip = () => { state.gomode = state.gomode ? 0 : 1; draw(); save(); };
+  c.addEventListener("click", flip);
+  c.addEventListener("contextmenu", e => { e.preventDefault(); flip(); });
+  draw();
+  return { tt: c.firstChild };
+})();
+
+document.getElementById("reset").addEventListener("click", async () => {
+  if (!await askConfirm("Tout réinitialiser ?")) return;
+  state = {}; save(); location.reload();
+});
+</script>
+<script src="ttyd_logic.js"></script>
+<script src="ttyd_map.js"></script>
+<script src="ttyd_ui.js"></script>
+<script src="options_btn.js"></script>
+<script src="ap_client.js"></script>
+</body>
+</html>

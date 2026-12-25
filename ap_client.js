@@ -493,7 +493,54 @@
     save();
   }
 
+  // ---------- Paper Mario : La Porte Millénaire (apworld de jamesbrq) ----------
+  const TTYD_SEED = ["goal", "goal_stars", "palace_stars", "pit_items", "palace_skip", "westside", "tattlesanity", "blue_pipe_toggle",
+    "tattle_rules", "yoshi_color", "piecesanity", "shinesanity", "dazzle_rewards", "star_shuffle"];
+  function ttydItems(c) {
+    for (const [name, , max] of Object.values(TTYD_DATA.items).flat(2)) {
+      const id = ITEM_ID(name), next = Math.max(state[id] || 0, Math.min(has(c, name), max));
+      if (next !== (state[id] || 0)) { state[id] = next; DRAW[id](); }
+    }
+    save();
+  }
+
   const ADAPTERS = {
+    ttyd: () => ({ games: ["Paper Mario: The Thousand-Year Door"], slotData: true,
+      // réglages de la seed pour la logique, et liste de ses checks
+      ready: (names, ids) => {
+        const seed = Object.fromEntries(TTYD_SEED.filter(k => slotData?.[k] !== undefined).map(k => [k, slotData[k]]));
+        state.ap = { ...TTYD_LOGIC.DEFAULTS, ...seed, checks: ids.map(Number) };
+        DRAW.yoshi();
+        save();
+      },
+      items: ttydItems,
+      checks: list => {
+        const byId = new Map(TTYD_DATA.locations.map(l => [l.i, l]));
+        for (const l of list) {
+          state["done_" + l.id] = 1;
+          // étoiles non mélangées : le check du chapitre donne toujours son étoile
+          const def = state.ap?.star_shuffle === 1 && byId.get(l.id);
+          if (def && def.c === "star") {
+            const id = ITEM_ID(def.n.slice(def.n.indexOf(": ") + 2));
+            if (!state[id]) { state[id] = 1; DRAW[id]?.(); }
+          }
+        }
+        save();
+      },
+      // les réglages ne disent pas si les boutiques sont mélangées : on demande leur contenu (sans créer d'indice)
+      scouts: ids => {
+        const shops = new Set(TTYD_DATA.locations.filter(l => l.c === "shop").map(l => l.i));
+        return ids.map(Number).filter(id => shops.has(id));
+      },
+      scouted: (found, mine) => {
+        const vanilla = new Map(TTYD_DATA.locations.filter(l => l.c === "shop").map(l => [l.i, l.v]));
+        if (state.ap && found.length) state.ap.vanillaShops = found.every(f => f.player === mine && f.item === vanilla.get(f.location));
+        save();
+      },
+      // le client du jeu publie la salle où se trouve Mario
+      roomKey: (team, slot) => `ttyd_room_${team}_${slot}`,
+      room: value => window.TTYD_MAP?.room(value),
+      leave: () => { delete state.ap; DRAW.yoshi(); save(); } }),
     dk64: () => ({ games: ["Donkey Kong 64"], slotData: true,
       // réglages de la seed pour la logique de la carte, et liste de ses checks
       ready: names => {
@@ -743,7 +790,7 @@
   button.id = "apbtn";
   button.className = "tgl";
   button.title = "Coche les objets et les checks depuis le serveur Archipelago";
-  const anchor = document.getElementById("auto");
+  const anchor = document.getElementById("auto") || document.getElementById("apslot");
   if (anchor) anchor.after(" ", button); else document.body.prepend(button);
   const panel = document.createElement("div");
   panel.id = "appanel";
@@ -856,11 +903,21 @@
         send({ cmd: "Get", keys });
         send({ cmd: "SetNotify", keys });
       }
+      const scout = adapter.scouts?.(all);
+      if (scout?.length) send({ cmd: "LocationScouts", locations: scout, create_as_hint: 0 });
+      if (adapter.roomKey) {
+        const key = adapter.roomKey(team, slot);
+        send({ cmd: "Get", keys: [key] });
+        send({ cmd: "SetNotify", keys: [key] });
+      }
       if (adapter.rewardKey) {
         const key = adapter.rewardKey(team, slot);
         send({ cmd: "Get", keys: [key] });
         send({ cmd: "SetNotify", keys: [key] });
       }
+    } else if ((p.cmd === "Retrieved" || p.cmd === "SetReply") && adapter.roomKey) {
+      const value = p.cmd === "Retrieved" ? p.keys?.[adapter.roomKey(team, slot)] : p.key === adapter.roomKey(team, slot) ? p.value : null;
+      if (value) adapter.room(value);
     } else if ((p.cmd === "Retrieved" || p.cmd === "SetReply") && adapter.events) {
       const values = p.cmd === "Retrieved" ? p.keys || {} : { [p.key]: p.value };
       const names = adapter.events.filter(n => values[eventKey(n)]);
@@ -869,6 +926,8 @@
     } else if ((p.cmd === "Retrieved" || p.cmd === "SetReply") && adapter.rewards) {
       const value = p.cmd === "Retrieved" ? Object.values(p.keys || {})[0] : p.value;
       if (value && typeof value === "object") adapter.rewards(value);
+    } else if (p.cmd === "LocationInfo") {
+      adapter.scouted?.(p.locations || [], slot);
     } else if (p.cmd === "ReceivedItems") {
       if (p.index === 0) received = [];
       else if (p.index !== received.length) return send({ cmd: "Sync" });

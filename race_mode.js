@@ -7,7 +7,7 @@
   window.raceMode = localStorage.getItem(KEY) === "1";
 
   document.addEventListener("DOMContentLoaded", () => {
-    const auto = document.getElementById("auto");
+    const auto = document.getElementById("auto") || document.getElementById("apslot");   // #apslot : Archipelago seul (TTYD)
     if (!auto) return;
     const button = document.createElement("button");
     button.id = "racebtn";
