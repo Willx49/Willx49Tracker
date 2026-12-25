@@ -563,7 +563,7 @@ $("zm").onclick = () => setCell(S.cell - 4); $("zp").onclick = () => setCell(S.c
 $("reset").onclick = async () => {
   if (!await askConfirm("Tout remettre à zéro (objets et checks cochés) ? Les réglages du seed sont gardés.")) return;
   for (const id of Object.keys(S.v)) { const d = ITEMS[id.replace(/~m$/, "")]; if (!d || d.group !== "setting") delete S.v[id]; }
-  S.done = {}; S.gomode = 0; codesCache = null;
+  S.done = {}; S.gomode = 0; S.kl = {}; S.kt = {}; codesCache = null;
   E.resync(); changed(); paintGo();
 };
 
@@ -820,7 +820,12 @@ const AUTO = (() => {
     // donjons : 0 = Hero's Cave, 1-8, 11 = grotte liée (Linked Hero's Cave)
     for (const d of [0, 1, 2, 3, 4, 5, 6, 7, 8, 11]) {
       const p = d === 11 ? "d11" : "d" + d, bit = (base) => (R(base + (d >> 3)) >> (d & 7)) & 1;
-      up(d === 11 ? "lcsk" : p + "sk", cap(d === 11 ? "lcsk" : p + "sk", R(0xC66E + d)));
+      // Le jeu retire une petite clé utilisée : le tracker compte toutes les clés obtenues (kt).
+      // Seules les hausses par rapport à la dernière lecture (kl) sont ajoutées ; Archipelago garde son propre total.
+      const key = d === 11 ? "lcsk" : p + "sk", cur = R(0xC66E + d), seen = (S.kl ||= {})[key] || 0;
+      S.kt ||= {};
+      if (cur !== seen) { if (cur > seen) S.kt[key] = (S.kt[key] || 0) + cur - seen; S.kl[key] = cur; save(); }
+      more(key, cap(key, S.kt[key] || 0));
       if (d >= 1 && d <= 8 && bit(0xC67A)) more(p + "bk", 1);
       if (bit(0xC67C)) more(p + "_compass", 1);
       if (bit(0xC67E)) more(p + "_map", 1);

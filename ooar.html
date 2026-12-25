@@ -540,7 +540,7 @@ $("zm").onclick = () => setCell(S.cell - 4); $("zp").onclick = () => setCell(S.c
 $("reset").onclick = async () => {
   if (!await askConfirm("Tout remettre à zéro (objets et checks cochés) ? Les réglages du seed sont gardés.")) return;
   for (const id of Object.keys(S.v)) { const d = ITEMS[id.replace(/~m$/, "")]; if (!d || d.group !== "setting") delete S.v[id]; }
-  S.done = {}; S.gomode = 0; codesCache = null;
+  S.done = {}; S.gomode = 0; S.kl = {}; S.kt = {}; codesCache = null;
   E.resync(); changed(); paintGo();
 };
 
@@ -793,7 +793,14 @@ const AUTO = (() => {
     const comp = R(0xC610); if (comp >= 0x0b && comp <= 0x0d) up("companions", comp - 0x0a);
     // petites clés (une case par donjon à partir de 0xC672) et boss keys (bits à 0xC682)
     const keys = R(0xC672); if (keys) more("pathkey", 1);
-    for (const [id, i] of [["d1sk", 1], ["d2sk", 2], ["d3sk", 3], ["d4sk", 4], ["d5sk", 5], ["d6_2sk", 6], ["d7sk", 7], ["d8sk", 8], ["d11sk", 11], ["d6_1sk", 12]]) up(id, R(0xC672 + i));
+    // Le jeu retire une petite clé utilisée : le tracker, lui, compte toutes les clés obtenues (kt).
+    // Seules les hausses par rapport à la dernière lecture (kl) sont ajoutées ; Archipelago garde son propre total.
+    S.kl = S.kl || {}; S.kt = S.kt || {};
+    for (const [id, i] of [["d1sk", 1], ["d2sk", 2], ["d3sk", 3], ["d4sk", 4], ["d5sk", 5], ["d6_2sk", 6], ["d7sk", 7], ["d8sk", 8], ["d11sk", 11], ["d6_1sk", 12]]) {
+      const cur = R(0xC672 + i), seen = S.kl[id] || 0;
+      if (cur !== seen) { if (cur > seen) S.kt[id] = (S.kt[id] || 0) + cur - seen; S.kl[id] = cur; save(); }
+      more(id, S.kt[id] || 0);
+    }
     for (let d = 1; d <= 8; d++) if ((R(0xC682 + (d >> 3)) >> (d & 7)) & 1) more("d" + d + "bk", 1);
     // événements de l'histoire
     const glob = f => (R(0xC6D0 + (f >> 3)) >> (f & 7)) & 1;
