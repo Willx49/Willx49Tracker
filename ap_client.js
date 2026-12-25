@@ -540,7 +540,7 @@
       // le client du jeu publie la salle où se trouve Mario
       roomKey: (team, slot) => `ttyd_room_${team}_${slot}`,
       room: value => window.TTYD_MAP?.room(value),
-      leave: () => { delete state.ap; DRAW.yoshi(); save(); } }),
+      leave: () => { delete state.ap; window.TTYD_MAP?.room(""); DRAW.yoshi(); save(); } }),
     dk64: () => ({ games: ["Donkey Kong 64"], slotData: true,
       // réglages de la seed pour la logique de la carte, et liste de ses checks
       ready: names => {

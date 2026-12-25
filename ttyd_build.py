@@ -184,8 +184,20 @@ for line in open(os.path.join(PACK, "scripts", "autotracking", "map_mapping.lua"
     if m:
         rooms.append([m[1], int(m[2]), int(m[3]), tab[re.findall(r'"([^"]*)"', m[4])[-1]]])
 
+# position de Mario : code de salle -> endroits sur les cartes (locations/Player_Positions.json)
+pos = {}
+for node in load(os.path.join(PACK, "locations", "Player_Positions.json"))[0]["children"]:
+    spots = []
+    for p in node.get("map_locations", []):
+        if p["map"] in sizes:
+            width, height = sizes[p["map"]]
+            spots.append([idof[p["map"]], round(100 * p["x"] / width, 2), round(100 * p["y"] / height, 2)])
+    for code in node.get("visibility_rules", []):
+        if spots:
+            pos.setdefault(code.lower(), []).extend(spots)
+
 data = {"items": ITEMS, "locations": locations, "maps": [[mid, title] for _, mid, title in MAPS],
-        "points": list(points.values()), "rooms": rooms}
+        "points": list(points.values()), "rooms": rooms, "pos": pos}
 with open(os.path.join(HERE, "ttyd_data.js"), "w", encoding="utf-8", newline="\n") as f:
     f.write("// Généré par ttyd_build.py (pack ttyd_ap 1.1.3 et apworld TTYD 0.9.1) : ne pas modifier à la main.\n")
     f.write("window.TTYD_DATA=" + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n")

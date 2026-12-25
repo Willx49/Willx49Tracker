@@ -1372,6 +1372,7 @@ window.WT_EN = {
 "CAPACITÉS": "ABILITIES",
 "Afficher / masquer les badges": "Show / hide badges",
 "Suivre Mario": "Follow Mario",
+"Mario est ici": "Mario is here",
 "Connecté à Archipelago, la carte suit la salle où tu es": "Connected to Archipelago, the map follows the room you are in",
 "Carte du monde (GameCube)": "World map (GameCube)",
 "Égouts de Rogueport": "Rogueport Sewers",
