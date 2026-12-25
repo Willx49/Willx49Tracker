@@ -42,7 +42,7 @@
   const follow = panel.querySelector("#follow");
   follow.checked = localStorage.getItem(FOLLOW_KEY) !== "0";
   follow.addEventListener("change", () => { localStorage.setItem(FOLLOW_KEY, follow.checked ? "1" : "0"); if (follow.checked && lastRoom) room(lastRoom); });
-  img.addEventListener("load", () => box.style.setProperty("--ratio", img.naturalWidth / img.naturalHeight));
+  img.addEventListener("load", () => window.TTYD_FIT?.());
 
   let current = null, selected = null, solved = null, present = null, lastRoom = "";
   const done = id => !!state["done_" + id];

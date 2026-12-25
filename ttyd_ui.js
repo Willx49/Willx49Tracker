@@ -54,6 +54,8 @@
     #themepanel .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 14px; margin-bottom: 8px; }
     #themepanel label.col { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
     #themepanel input[type=color] { width: 40px; height: 24px; padding: 0; border: 1px solid #888; border-radius: 4px; background: none; cursor: pointer; }
+    #app.strip { display: grid; grid-template-columns: repeat(var(--strip-cols), 609px); grid-auto-rows: auto; align-items: start; width: calc(var(--strip-cols) * 609px); }
+    #app.strip > section { max-width: none; grid-row: 1; grid-column: auto; }
     #mappanel { overflow: auto; }
     #mapbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 6px; }
     #mapbar button, #mapbar select { background: #2a2a2a; color: #eee; border: 1px solid #555; border-radius: 4px; cursor: pointer; }
@@ -221,7 +223,7 @@
   function placeSections() {
     const all = IDS.map(sec);
     all.forEach(el => { el.style.gridRow = el.style.gridColumn = el.style.alignSelf = ""; });
-    if (!app.classList.contains("wide2")) return;
+    if (!app.classList.contains("wide2") || app.classList.contains("strip")) return;
     const shown = order.map(sec).filter(el => el.style.display !== "none");
     shown.forEach(el => { el.style.alignSelf = "start"; });
     const heights = shown.map(el => Math.ceil(el.offsetHeight));
@@ -275,52 +277,63 @@
   lockBtn.addEventListener("click", () => { applyLock(document.body.classList.contains("unlocked")); fit(); });
   resetOrder.addEventListener("click", () => { order = [...IDS]; sides = []; write(SIDES, sides); applyOrder(); });
 
-  // ---------- Tailles : cases d'objets, carte, place de la carte ----------
+  // ---------- Tailles, comme les autres trackers ----------
+  // « Objets » : part de la largeur de la fenêtre prise par le tracker, retenue à part selon la place de la carte.
+  // « Carte » : 100 % = carte entière visible ; au-delà, elle dépasse et on la fait défiler.
   const PREFS = "willxtracker.ttyd.sizes";
-  const prefs = { obj: 100, map: 100, dock: "right", locked: false, ...read(PREFS, {}) };
+  const prefs = { objFull: 100, objSide: 38, objStrip: 100, map: 100, dock: "right", locked: false, ...read(PREFS, {}) };
   const objBox = document.getElementById("objsize"), mapBar = document.getElementById("mapbar");
-  const sizeBtns = mapBar ? [...mapBar.querySelectorAll("[data-size]")] : [], dock = mapBar?.querySelector("select"), mapLock = mapBar?.querySelector("#maplock");
-  if (dock) dock.value = prefs.dock;
+  const sizeBtns = [...mapBar.querySelectorAll("[data-size]")], dock = mapBar.querySelector("select"), mapLock = mapBar.querySelector("#maplock");
+  dock.value = prefs.dock;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  objBox.querySelectorAll("button").forEach(b => b.addEventListener("click", () => { prefs.obj = clamp(prefs.obj + +b.dataset.obj, 40, 250); write(PREFS, prefs); fit(); }));
-  sizeBtns.forEach(b => b.addEventListener("click", () => { prefs.map = clamp(prefs.map + +b.dataset.size, 30, 300); write(PREFS, prefs); fit(); }));
-  dock?.addEventListener("change", () => { prefs.dock = dock.value; write(PREFS, prefs); fit(); });
-  mapLock?.addEventListener("click", () => { prefs.locked = !prefs.locked; write(PREFS, prefs); fit(); });
+  let objKey = "objFull";
+  objBox.querySelectorAll("button").forEach(btn => btn.addEventListener("click", () => {
+    prefs[objKey] = clamp(prefs[objKey] + +btn.dataset.obj, 20, objKey === "objSide" ? 75 : 100); write(PREFS, prefs); fit();
+  }));
+  sizeBtns.forEach(btn => btn.addEventListener("click", () => { prefs.map = clamp(prefs.map + 2 * +btn.dataset.size, 30, 400); write(PREFS, prefs); fit(); }));
+  dock.addEventListener("change", () => { prefs.dock = dock.value; write(PREFS, prefs); fit(); });
+  mapLock.addEventListener("click", () => { prefs.locked = !prefs.locked; write(PREFS, prefs); fit(); });
 
-  // 100 % = tout le tracker tient dans la fenêtre ; au-delà, la page défile
+  function sizeMap(height) {
+    const box = map.querySelector(".mapbox"), image = box.querySelector("img");
+    const ratio = image.naturalWidth ? image.naturalWidth / image.naturalHeight : 1.64;
+    const size = Math.max(200, Math.floor(Math.min(map.clientWidth - 12, height * ratio) * prefs.map / 100));
+    Object.assign(box.style, { maxWidth: "none", flex: "none", width: size + "px" });
+  }
   function fit() {
-    objBox.querySelector("b").textContent = prefs.obj + "%";
-    if (mapBar) {
-      mapBar.querySelector("b").textContent = prefs.map + "%";
-      sizeBtns.forEach(b => { b.disabled = prefs.locked; });
-      dock.disabled = prefs.locked;
-      mapLock.textContent = prefs.locked ? "🔒 Carte" : "🔓 Carte";
-    }
-
     const withMap = document.body.classList.contains("withmap");
+    const width = document.documentElement.clientWidth;
+    // carte en haut / en bas (ou fenêtre étroite) : les onglets du tracker se placent en colonnes
+    const strip = withMap && (width < 700 || prefs.dock === "top" || prefs.dock === "bottom");
+    const beside = withMap && !strip;
+    objKey = strip ? "objStrip" : beside ? "objSide" : "objFull";
+    objBox.querySelector("b").textContent = prefs[objKey] + "%";
+    mapBar.querySelector("b").textContent = prefs.map + "%";
+    sizeBtns.forEach(btn => { btn.disabled = prefs.locked; });
+    dock.disabled = prefs.locked;
+    mapLock.textContent = prefs.locked ? "🔒 Carte" : "🔓 Carte";
+
+    const shown = IDS.map(sec).filter(el => el.style.display !== "none");
+    const columns = strip && width >= 700 ? shown.length : 1;
+    app.classList.toggle("strip", columns > 1);
+    app.style.setProperty("--strip-cols", columns);
+    wrap.style.flexDirection = strip ? (prefs.dock === "top" && width >= 700 ? "column-reverse" : "column") : prefs.dock === "left" && beside ? "row-reverse" : "row";
+    wrap.style.alignItems = strip ? "center" : "flex-start";
     app.style.zoom = 1;
     placeSections();
-    const width = document.documentElement.clientWidth, height = Math.max(200, innerHeight - document.querySelector("header").offsetHeight);
-    const natural = app.offsetWidth, tall = app.offsetHeight;
-    // fenêtre étroite : pas de place à côté, la carte passe dessous
-    const strip = withMap && (width < 800 || prefs.dock === "top" || prefs.dock === "bottom");
-    const beside = withMap && !strip;
-    wrap.classList.toggle("strip", strip);
-    wrap.style.flexDirection = strip ? (prefs.dock === "top" && width >= 800 ? "column-reverse" : "column") : prefs.dock === "left" && beside ? "row-reverse" : "row";
-    wrap.style.alignItems = strip ? "center" : "flex-start";
-    let z = Math.min((beside ? width * .45 : width) / natural, height / tall) * prefs.obj / 100;
-    z = clamp(z, .2, Math.max(.2, (beside ? width - 330 : width) / natural));
-    app.style.zoom = z;
+    let appWidth = Math.floor(width * prefs[objKey] / 100);
+    if (beside) appWidth = Math.min(Math.max(appWidth, 200), width - 330);
+    app.style.zoom = clamp(appWidth / app.offsetWidth, .2, 4);
     placeSections();
     if (!withMap) return;
 
     Object.assign(map.style, {
       width: strip ? "100%" : "", maxWidth: "none", position: beside ? "sticky" : "static", top: "0", maxHeight: beside ? innerHeight + "px" : "none",
     });
-    const inside = map.clientWidth - 16, byHeight = Math.max(360, (innerHeight - 130) * .85);
-    const base = Math.min(strip && inside >= 700 ? (inside - 6) / 2 : inside, byHeight);
-    map.querySelectorAll(".mapbox").forEach(m => { m.style.maxWidth = "none"; m.style.flex = "none"; m.style.width = Math.max(200, base * prefs.map / 100) + "px"; });
+    const bar = mapBar.offsetHeight + map.querySelector("#mapnav").offsetHeight + map.querySelector("#mapnote").offsetHeight + 28;
+    sizeMap(beside ? Math.max(320, innerHeight - bar) : Math.max(360, innerHeight - app.getBoundingClientRect().height - bar));
   }
+  window.TTYD_FIT = fit;
   addEventListener("resize", fit);
   // un contenu qui change de hauteur (cadenas, notes agrandies…) relance le placement
   let pending = 0;
