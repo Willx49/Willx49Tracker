@@ -21,8 +21,8 @@
       font: bold 9px/10px "Segoe UI", sans-serif; text-align: center; color: #000; cursor: pointer; }
     .mark.all { background: #3ddc4a; } .mark.some { background: #ffb21c; } .mark.none { background: #e0453a; color: #fff; }
     .mark.done { background: #777; opacity: .55; } .mark.sel { outline: 3px solid #fff; z-index: 2; }
-    .here { position: absolute; transform: translate(-50%, -50%) scale(var(--dot, 1)); width: 16px; height: 16px; box-sizing: border-box;
-      background: #1e6bff; border: 3px solid #fff; border-radius: 2px; box-shadow: 0 0 0 2px #000, 0 0 8px 4px #1e6bff; z-index: 3; pointer-events: none; }
+    .here { position: absolute; transform: translate(-50%, -50%) scale(var(--dot, 1)); width: 8px; height: 8px; box-sizing: border-box;
+      background: #1e6bff; border: 1px solid #fff; border-radius: 2px; box-shadow: 0 0 0 1px #000, 0 0 4px 2px #1e6bff; z-index: 3; pointer-events: none; }
     #checks { position: sticky; bottom: 0; max-height: 45vh; overflow: auto; margin-top: 6px; background: #151515; border: 1px solid #555; border-radius: 6px; padding: 6px 8px; }
     #checks:empty { display: none; }
     #checks h4 { margin: 0 0 4px; display: flex; justify-content: space-between; gap: 8px; }
