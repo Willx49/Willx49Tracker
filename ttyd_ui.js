@@ -281,7 +281,7 @@
   // « Objets » : part de la largeur de la fenêtre prise par le tracker, retenue à part selon la place de la carte.
   // « Carte » : 100 % = carte entière visible ; au-delà, elle dépasse et on la fait défiler.
   const PREFS = "willxtracker.ttyd.sizes";
-  const prefs = { objFull: 100, objSide: 38, objStrip: 100, map: 100, dock: "right", locked: false, ...read(PREFS, {}) };
+  const prefs = { objFull: 100, objSide: 38, objStrip: 100, map: 100, dock: "right", locked: false, cell: 44, ...read(PREFS, {}) };
   const objBox = document.getElementById("objsize"), mapBar = document.getElementById("mapbar");
   const sizeBtns = [...mapBar.querySelectorAll("[data-size]")], dock = mapBar.querySelector("select"), mapLock = mapBar.querySelector("#maplock");
   dock.value = prefs.dock;
@@ -293,6 +293,10 @@
   sizeBtns.forEach(btn => btn.addEventListener("click", () => { prefs.map = clamp(prefs.map + 2 * +btn.dataset.size, 30, 400); write(PREFS, prefs); fit(); }));
   dock.addEventListener("change", () => { prefs.dock = dock.value; write(PREFS, prefs); fit(); });
   mapLock.addEventListener("click", () => { prefs.locked = !prefs.locked; write(PREFS, prefs); fit(); });
+
+  // « Images », comme Z2R : au-delà de 44 px les cases grossissent dans les onglets ; en dessous, tout rapetisse sans se replacer.
+  const imgBox = document.getElementById("imgsize");
+  imgBox.querySelectorAll("button").forEach(btn => btn.addEventListener("click", () => { prefs.cell = clamp(prefs.cell + 4 * +btn.dataset.img, 24, 96); write(PREFS, prefs); fit(); }));
 
   function sizeMap(height) {
     const box = map.querySelector(".mapbox"), image = box.querySelector("img");
@@ -309,6 +313,8 @@
     objKey = strip ? "objStrip" : beside ? "objSide" : "objFull";
     objBox.querySelector("b").textContent = prefs[objKey] + "%";
     mapBar.querySelector("b").textContent = prefs.map + "%";
+    imgBox.querySelector("b").textContent = prefs.cell + "px";
+    document.documentElement.style.setProperty("--cell", Math.max(44, prefs.cell) + "px");
     sizeBtns.forEach(btn => { btn.disabled = prefs.locked; });
     dock.disabled = prefs.locked;
     mapLock.textContent = prefs.locked ? "🔒 Carte" : "🔓 Carte";
@@ -323,7 +329,7 @@
     placeSections();
     let appWidth = Math.floor(width * prefs[objKey] / 100);
     if (beside) appWidth = Math.min(Math.max(appWidth, 200), width - 330);
-    app.style.zoom = clamp(appWidth / app.offsetWidth, .2, 4);
+    app.style.zoom = clamp(appWidth / app.offsetWidth, .2, 4) * Math.min(1, prefs.cell / 44);
     placeSections();
     if (!withMap) return;
 

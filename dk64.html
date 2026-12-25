@@ -13,13 +13,13 @@
   .panel h3 { margin: 0 0 8px; text-align: center; font: bold 17px/22px Georgia, serif; text-transform: uppercase; letter-spacing: 1px; text-shadow: 0 0 4px #000, 1px 1px 0 #000, -1px -1px 0 #000; }
   .row { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .row:first-of-type { margin-top: 0; }
-  .cell { position: relative; width: 44px; height: 44px; border-radius: 6px; background: #0006; box-shadow: inset 0 0 0 1px #ffffff26; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .cell { position: relative; width: var(--cell, 44px); height: var(--cell, 44px); border-radius: 6px; background: #0006; box-shadow: inset 0 0 0 1px #ffffff26; cursor: pointer; display: flex; align-items: center; justify-content: center; }
   .cell:hover { background: #ffffff22; }
-  .cell img { width: 40px; height: 40px; object-fit: contain; pointer-events: none; }
+  .cell img { width: calc(var(--cell, 44px) - 4px); height: calc(var(--cell, 44px) - 4px); object-fit: contain; pointer-events: none; }
   .cell img.off { filter: grayscale(1) brightness(.4); }
-  .badge, .tag { position: absolute; pointer-events: none; font: bold 12px/1 "Segoe UI", sans-serif; color: #fff; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; }
+  .badge, .tag { position: absolute; pointer-events: none; font: bold calc(var(--cell, 44px) * .27)/1 "Segoe UI", sans-serif; color: #fff; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; }
   .badge { right: 1px; bottom: 0; } .badge.max { color: #5dff5d; }
-  .tag { left: -4px; right: -4px; bottom: -3px; text-align: center; font-size: 10px; white-space: nowrap; }
+  .tag { left: -4px; right: -4px; bottom: -3px; text-align: center; font-size: calc(var(--cell, 44px) * .23); white-space: nowrap; }
   .sep { width: 14px; }
   .cell.gomode { position: absolute; right: 8px; top: 2px; width: 40px; height: 40px; }
   .gotext { display: none; font: 900 11px/1.05 "Segoe UI", sans-serif; letter-spacing: 1px; text-align: center; color: #9a9a9a; pointer-events: none; }
@@ -34,7 +34,7 @@
 <script src="race_mode.js"></script>
 <header>
   <span title="clic gauche +, clic droit −"><button id="home" title="Revenir au choix du jeu" onclick="location.href='index.html'">◀ Autre tracker</button> <b>WillxTracker</b> · DK64</span>
-  <span><span id="objsize" title="Taille des cases d'objets">Objets <button data-obj="-5">−</button> <b></b> <button data-obj="5">+</button></span> <button id="togglemap" class="tgl" title="Afficher / masquer la carte">Carte : OFF</button> <button id="togglehint" class="tgl" title="Afficher / masquer Hint (notes)">Hint</button> <button id="auto">Auto-tracking : OFF</button> <button id="lock" title="Verrouiller / déverrouiller le déplacement des onglets">🔒</button> <button id="resetorder" title="Remettre les onglets dans l'ordre d'origine" style="display:none">Ordre initial</button> <button id="theme" title="Thèmes et couleurs">Thème</button> <button id="reset" title="Tout réinitialiser">Reset</button></span>
+  <span><span id="imgsize" title="Taille des cases d'objets" style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap"><button data-img="-1">−</button><b style="min-width:3.4em;text-align:center;font-weight:normal">44px</b><button data-img="1">+</button></span> <span id="objsize" title="Largeur du tracker dans la fenêtre">Largeur <button data-obj="-5">−</button> <b></b> <button data-obj="5">+</button></span> <button id="togglemap" class="tgl" title="Afficher / masquer la carte">Carte : OFF</button> <button id="togglehint" class="tgl" title="Afficher / masquer Hint (notes)">Hint</button> <button id="auto">Auto-tracking : OFF</button> <button id="lock" title="Verrouiller / déverrouiller le déplacement des onglets">🔒</button> <button id="resetorder" title="Remettre les onglets dans l'ordre d'origine" style="display:none">Ordre initial</button> <button id="theme" title="Thèmes et couleurs">Thème</button> <button id="reset" title="Tout réinitialiser">Reset</button></span>
 </header>
 <div id="themepanel"></div>
 <div id="wrap">

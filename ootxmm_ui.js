@@ -266,11 +266,14 @@
 
   // ---------- Tailles : cases d'objets, carte, place de la carte ----------
   const PREFS = "willxtracker.ootxmm.sizes";
-  const prefs = { obj: 100, map: 100, dock: "right", locked: false, ...read(PREFS, {}) };
+  const prefs = { obj: 100, map: 100, dock: "right", locked: false, cell: 34, ...read(PREFS, {}) };
   const objBox = document.getElementById("objsize"), mapBar = document.getElementById("mapbar");
   const sizeBtns = [...mapBar.querySelectorAll("[data-size]")], dock = mapBar.querySelector("select"), mapLock = mapBar.querySelector("#maplock");
   dock.value = prefs.dock;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  // « px », comme les autres trackers : les cases sont à des places fixes, elles grossissent sur place.
+  const imgBox = document.getElementById("imgsize");
+  imgBox.querySelectorAll("button").forEach(btn => btn.addEventListener("click", () => { prefs.cell = clamp(prefs.cell + 2 * +btn.dataset.img, 24, 40); write(PREFS, prefs); fit(); }));
   objBox.querySelectorAll("button").forEach(b => b.addEventListener("click", () => { prefs.obj = clamp(prefs.obj + +b.dataset.obj, 40, 250); write(PREFS, prefs); fit(); }));
   sizeBtns.forEach(b => b.addEventListener("click", () => { prefs.map = clamp(prefs.map + +b.dataset.size, 30, 300); write(PREFS, prefs); fit(); }));
   dock.addEventListener("change", () => { prefs.dock = dock.value; write(PREFS, prefs); fit(); });
@@ -279,6 +282,8 @@
   // 100 % = tout le tracker tient dans la fenêtre ; au-delà, la page défile
   function fit() {
     objBox.querySelector("b").textContent = prefs.obj + "%";
+    imgBox.querySelector("b").textContent = prefs.cell + "px";
+    document.documentElement.style.setProperty("--imgscale", prefs.cell / 34);
     mapBar.querySelector("b").textContent = prefs.map + "%";
     sizeBtns.forEach(b => { b.disabled = prefs.locked; });
     dock.disabled = prefs.locked;

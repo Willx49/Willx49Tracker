@@ -27,6 +27,7 @@
 
   .cell { width: 34px; height: 34px; border-radius: 6px; background: #0006; box-shadow: inset 0 0 0 1px #ffffff26; cursor: pointer; display: flex; align-items: center; justify-content: center; }
   .cell:hover { background: #ffffff22; }
+  .cell:not(.gomode) { transform: scale(var(--imgscale, 1)); }
   .cell img { width: 30px; height: 30px; object-fit: contain; pointer-events: none; }
   .cell img.off { filter: grayscale(1) brightness(.45); }
   .cell.pair img { width: 21px; height: 21px; position: absolute; }
@@ -50,7 +51,7 @@
 <script src="race_mode.js"></script>
 <header>
   <span title="clic gauche +, clic droit −"><button id="home" title="Revenir au choix du jeu" onclick="location.href='index.html'">◀ Autre tracker</button> <b>WillxTracker</b> · OOTxMM</span>
-  <span><span id="objsize" title="Taille des cases d'objets">Objets <button data-obj="-5">−</button> <b></b> <button data-obj="5">+</button></span> <button id="togglemap" class="tgl" title="Afficher / masquer la carte">Carte : OFF</button> <button id="togglehint" class="tgl" title="Afficher / masquer Hint (notes)">Hint</button> <button id="auto">Auto-tracking : OFF</button> <button id="lock" title="Verrouiller / déverrouiller le déplacement des onglets">🔒</button> <button id="resetorder" title="Remettre les onglets dans l'ordre d'origine" style="display:none">Ordre initial</button> <button id="theme" title="Thèmes et couleurs">Thème</button> <button id="reset" title="Tout réinitialiser">Reset</button></span>
+  <span><span id="imgsize" title="Taille des cases d'objets" style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap"><button data-img="-1">−</button><b style="min-width:3.4em;text-align:center;font-weight:normal">34px</b><button data-img="1">+</button></span> <span id="objsize" title="Largeur du tracker dans la fenêtre">Largeur <button data-obj="-5">−</button> <b></b> <button data-obj="5">+</button></span> <button id="togglemap" class="tgl" title="Afficher / masquer la carte">Carte : OFF</button> <button id="togglehint" class="tgl" title="Afficher / masquer Hint (notes)">Hint</button> <button id="auto">Auto-tracking : OFF</button> <button id="lock" title="Verrouiller / déverrouiller le déplacement des onglets">🔒</button> <button id="resetorder" title="Remettre les onglets dans l'ordre d'origine" style="display:none">Ordre initial</button> <button id="theme" title="Thèmes et couleurs">Thème</button> <button id="reset" title="Tout réinitialiser">Reset</button></span>
 </header>
 <div id="themepanel"></div>
 <div id="wrap">

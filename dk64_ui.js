@@ -266,11 +266,14 @@
 
   // ---------- Tailles : cases d'objets, carte, place de la carte ----------
   const PREFS = "willxtracker.dk64.sizes";
-  const prefs = { obj: 100, map: 100, dock: "right", locked: false, ...read(PREFS, {}) };
+  const prefs = { obj: 100, map: 100, dock: "right", locked: false, cell: 44, ...read(PREFS, {}) };
   const objBox = document.getElementById("objsize"), mapBar = document.getElementById("mapbar");
   const sizeBtns = mapBar ? [...mapBar.querySelectorAll("[data-size]")] : [], dock = mapBar?.querySelector("select"), mapLock = mapBar?.querySelector("#maplock");
   if (dock) dock.value = prefs.dock;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  // « px », comme les autres trackers : au-delà de 44 px les cases grossissent dans les onglets ; en dessous, tout rapetisse sans se replacer.
+  const imgBox = document.getElementById("imgsize");
+  imgBox.querySelectorAll("button").forEach(btn => btn.addEventListener("click", () => { prefs.cell = clamp(prefs.cell + 4 * +btn.dataset.img, 24, 96); write(PREFS, prefs); fit(); }));
   objBox.querySelectorAll("button").forEach(b => b.addEventListener("click", () => { prefs.obj = clamp(prefs.obj + +b.dataset.obj, 40, 250); write(PREFS, prefs); fit(); }));
   sizeBtns.forEach(b => b.addEventListener("click", () => { prefs.map = clamp(prefs.map + +b.dataset.size, 30, 300); write(PREFS, prefs); fit(); }));
   dock?.addEventListener("change", () => { prefs.dock = dock.value; write(PREFS, prefs); fit(); });
@@ -279,6 +282,8 @@
   // 100 % = tout le tracker tient dans la fenêtre ; au-delà, la page défile
   function fit() {
     objBox.querySelector("b").textContent = prefs.obj + "%";
+    imgBox.querySelector("b").textContent = prefs.cell + "px";
+    document.documentElement.style.setProperty("--cell", Math.max(44, prefs.cell) + "px");
     if (mapBar) {
       mapBar.querySelector("b").textContent = prefs.map + "%";
       sizeBtns.forEach(b => { b.disabled = prefs.locked; });
@@ -299,7 +304,7 @@
     wrap.style.alignItems = strip ? "center" : "flex-start";
     let z = Math.min((beside ? width * .45 : width) / natural, height / tall) * prefs.obj / 100;
     z = clamp(z, .2, Math.max(.2, (beside ? width - 330 : width) / natural));
-    app.style.zoom = z;
+    app.style.zoom = z * Math.min(1, prefs.cell / 44);
     placeSections();
     if (!withMap) return;
 
