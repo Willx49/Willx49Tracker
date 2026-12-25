@@ -56,6 +56,8 @@
     #themepanel input[type=color] { width: 40px; height: 24px; padding: 0; border: 1px solid #888; border-radius: 4px; background: none; cursor: pointer; }
     #app.strip { display: grid; grid-template-columns: repeat(var(--strip-cols), 609px); grid-auto-rows: auto; align-items: start; width: calc(var(--strip-cols) * 609px); }
     #app.strip > section { max-width: none; grid-row: 1; grid-column: auto; }
+    /* place des barres de défilement toujours réservée : sinon elles apparaissent et disparaissent en boucle (le tracker tremble) */
+    html, #mappanel { scrollbar-gutter: stable; }
     #mappanel { overflow: auto; }
     #mapbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 6px; }
     #mapbar button, #mapbar select { background: #2a2a2a; color: #eee; border: 1px solid #555; border-radius: 4px; cursor: pointer; }
