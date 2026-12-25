@@ -86,11 +86,12 @@ function box(game, title, x, y, w, h) {
   e.style.width = w + "px"; e.style.height = h + "px";
   if (w < 100 && title.length > 6) e.classList.add("narrow");
 }
-// clic gauche, clic droit, molette
-function bind(c, up, down) {
+// clic gauche, clic droit ; la molette seulement sur les tokens et les fées (et sur les noms de donjon, voir reward)
+const WHEEL = id => id === "gs" || id.startsWith("fairy_");
+function bind(c, up, down, wheel) {
   c.addEventListener("click", e => up(e));
   c.addEventListener("contextmenu", e => { e.preventDefault(); down(); });
-  c.addEventListener("wheel", e => { e.preventDefault(); (e.deltaY < 0 ? up : down)(); }, { passive: false });
+  if (wheel) c.addEventListener("wheel", e => { e.preventDefault(); (e.deltaY < 0 ? up : down)(); }, { passive: false });
 }
 function cell(x, y, name) {
   const c = el("div", "cell", x, y);
@@ -117,7 +118,7 @@ function item(id, x, y, name, images, o = {}) {
   if (o.check) {   // chants : clic droit = « j'ai été le chercher »
     c.addEventListener("click", () => step(1));
     c.addEventListener("contextmenu", e => { e.preventDefault(); state["chk_" + id] = !state["chk_" + id]; save(); draw(); });
-  } else bind(c, () => step(1), () => step(-1));
+  } else bind(c, () => step(1), () => step(-1), WHEEL(id));
   draw();
 }
 // compteur 0..max
@@ -134,7 +135,7 @@ function count(id, x, y, name, image, max) {
   bind(c, e => {   // Maj+clic sur les skulltulas = +10
     if (e && e.shiftKey && max >= 100) { state[id] = Math.min(max, (state[id] || 0) + 10); save(); } else turn(id, max, 1);
     draw();
-  }, () => { turn(id, max, -1); draw(); });
+  }, () => { turn(id, max, -1); draw(); }, WHEEL(id));
   draw();
 }
 // deux objets indépendants dans une case : clic gauche = le premier, clic droit = le second
@@ -191,10 +192,10 @@ box("oot", "Songs", 182, 224, 141, 182);
 box("oot", "Trade items", 336, 63, 93, 343);
 box("oot", "Dungeons", 443, 63, 140, 343);
 
-item("slingshot", 44, 79, "Lance-pierre", Array(3).fill(O("fairy_slingshot_default")), { nums: [30, 40, 50] });
+item("slingshot", 44, 79, "Lance-pierre", [O("fairy_slingshot_default"), O("fairy_slingshot_upgrade_1"), O("fairy_slingshot_upgrade_2")]);
 item("boomerang", 84, 79, "Boomerang", [O("boomerang")]);
-item("bombbag", 124, 79, "Sac de bombes", [O("bombs_default"), O("bombs_upgrade_1"), O("bombs_upgrade_2")], { nums: [20, 30, 40] });
-item("bow", 164, 79, "Arc", Array(3).fill(O("fairy_bow_default")), { nums: [30, 40, 50] });
+item("bombbag", 124, 79, "Sac de bombes", [O("bombs_default"), O("bombs_upgrade_1"), O("bombs_upgrade_2")]);
+item("bow", 164, 79, "Arc", [O("fairy_bow_default"), O("fairy_bow_upgrade_1"), O("fairy_bow_upgrade_2")]);
 pair(204, 79, "Flèches de feu (clic gauche) / de glace (clic droit)", ["fire_arrow", O("fire_arrows")], ["ice_arrow", O("ice_arrows")]);
 item("dins", 244, 79, "Feu de Din", [O("dins_fire")]);
 item("ruto_letter", 284, 79, "Lettre de Ruto", [O("rutos_letter")]);
@@ -211,7 +212,7 @@ item("agony", 124, 160, "Pierre de souffrance", [O("stone_of_agony")]);
 item("gerudo", 164, 160, "Carte Gerudo", [O("gerudo_card")]);
 count("gs", 204, 160, "Gold Skulltulas (Maj+clic = ±10)", O("golden_skulltulla"), 100);
 item("nayru", 244, 160, "Amour de Nayru", [O("nayrus_love")]);
-item("wallet", 284, 160, "Bourse (200 / 500)", [O("adults_wallet"), O("giants_wallet")], { nums: [200, 500] });
+item("wallet", 284, 160, "Bourse (200 / 500)", [O("adults_wallet"), O("giants_wallet")]);   // 200 / 500 déjà écrit sur ces images
 
 item("sword", 44, 241, "Épée Kokiri", [O("kokiri_sword")]);
 item("master", 85, 241, "Master Sword", [O("master_sword")]);

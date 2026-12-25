@@ -59,6 +59,11 @@
     /* place des barres de défilement toujours réservée : sinon elles apparaissent et disparaissent en boucle (le tracker tremble) */
     html, #mappanel { scrollbar-gutter: stable; }
     #mappanel { overflow: auto; }
+    /* carte à côté : le panneau tient dans la fenêtre ; la carte défile en haut, la liste des checks a sa place en dessous */
+    body.withmap #mappanel.beside { display: flex; flex-direction: column; overflow: hidden; scrollbar-gutter: auto; }
+    #mappanel.beside > :not(#maps):not(#checks) { flex: none; }
+    #mappanel.beside #maps { flex: 0 1 auto; min-height: 120px; overflow: auto; scrollbar-gutter: stable; }
+    #mappanel.beside #checks { position: static; flex: 0 1 auto; min-height: 0; max-height: 40%; }
     #mapbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 6px; }
     #mapbar button, #mapbar select { background: #2a2a2a; color: #eee; border: 1px solid #555; border-radius: 4px; cursor: pointer; }
     #maps { display: flex; flex-direction: column; }
@@ -309,12 +314,12 @@
   function sizeMap(height) {
     const box = map.querySelector(".mapbox"), image = box.querySelector("img");
     const ratio = image.naturalWidth ? image.naturalWidth / image.naturalHeight : 1.64;
-    const size = Math.max(200, Math.floor(Math.min(map.clientWidth - 12, height * ratio) * prefs.map / 100));
+    const size = Math.max(200, Math.floor(Math.min(map.classList.contains("beside") ? map.querySelector("#maps").clientWidth - 4 : map.clientWidth - 12, height * ratio) * prefs.map / 100));
     Object.assign(box.style, { maxWidth: "none", flex: "none", width: size + "px" });
   }
   function fit() {
     const withMap = document.body.classList.contains("withmap");
-    const width = document.documentElement.clientWidth;
+    const width = Math.floor(document.documentElement.getBoundingClientRect().width);
     // carte en haut / en bas (ou fenêtre étroite) : les onglets du tracker se placent en colonnes
     const strip = withMap && (width < 700 || prefs.dock === "top" || prefs.dock === "bottom");
     const beside = withMap && !strip;
@@ -343,11 +348,12 @@
     placeSections();
     if (!withMap) return;
 
+    map.classList.toggle("beside", beside);
     Object.assign(map.style, {
-      width: strip ? "100%" : "", maxWidth: "none", position: beside ? "sticky" : "static", top: "0", maxHeight: beside ? innerHeight + "px" : "none",
+      width: strip ? "100%" : "", maxWidth: "none", position: beside ? "sticky" : "static", top: "0", maxHeight: beside ? innerHeight - document.querySelector("header").offsetHeight + "px" : "none",
     });
     const bar = mapBar.offsetHeight + map.querySelector("#mapnav").offsetHeight + map.querySelector("#mapnote").offsetHeight + 28;
-    sizeMap(beside ? Math.max(320, innerHeight - bar) : Math.max(360, innerHeight - app.getBoundingClientRect().height - bar));
+    sizeMap(beside ? Math.max(320, innerHeight - document.querySelector("header").offsetHeight - bar) : Math.max(360, innerHeight - app.getBoundingClientRect().height - bar));
   }
   window.TTYD_FIT = fit;
   addEventListener("resize", fit);

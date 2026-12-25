@@ -61,7 +61,6 @@ const turn = (id, max, d) => { state[id] = ((state[id] || 0) + d + max + 1) % (m
 function bind(c, up, down) {
   c.addEventListener("click", up);
   c.addEventListener("contextmenu", e => { e.preventDefault(); down(); });
-  c.addEventListener("wheel", e => { e.preventDefault(); (e.deltaY < 0 ? up : down)(e); }, { passive: false });
 }
 function row(box) { const r = document.createElement("div"); r.className = "row"; panel(box).appendChild(r); return r; }
 function cell(parent, name) { const c = document.createElement("div"); c.className = "cell"; c.title = name; parent.appendChild(c); return c; }
@@ -98,7 +97,6 @@ function count(parent, id, name, image, max) {
   DRAW[id] = draw; MAX[id] = max;
   c.addEventListener("click", e => step(1, e.shiftKey));
   c.addEventListener("contextmenu", e => { e.preventDefault(); step(-1, e.shiftKey); });
-  c.addEventListener("wheel", e => { e.preventDefault(); step(e.deltaY < 0 ? 1 : -1, e.shiftKey); }, { passive: false });
   draw();
 }
 // clé : clic = obtenue ; clic droit / molette = niveau qu'elle indique

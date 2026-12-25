@@ -83,7 +83,6 @@ function item(parent, [name, images, max, tag]) {
   };
   c.addEventListener("click", e => step(1, e.shiftKey));
   c.addEventListener("contextmenu", e => { e.preventDefault(); step(-1, e.shiftKey); });
-  c.addEventListener("wheel", e => { e.preventDefault(); step(e.deltaY < 0 ? 1 : -1, e.shiftKey); }, { passive: false });
   DRAW[id] = draw; MAX[id] = max;
   draw();
 }

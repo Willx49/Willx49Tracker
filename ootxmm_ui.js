@@ -54,6 +54,11 @@
     /* place des barres de défilement toujours réservée : sinon elles apparaissent et disparaissent en boucle (le tracker tremble) */
     html, #mappanel { scrollbar-gutter: stable; }
     #mappanel { overflow: auto; }
+    /* carte à côté : le panneau tient dans la fenêtre ; la carte défile en haut, la liste des checks a sa place en dessous */
+    body.withmap #mappanel.beside { display: flex; flex-direction: column; overflow: hidden; scrollbar-gutter: auto; }
+    #mappanel.beside > :not(#maps):not(#checks) { flex: none; }
+    #mappanel.beside #maps { flex: 0 1 auto; min-height: 120px; overflow: auto; scrollbar-gutter: stable; }
+    #mappanel.beside #checks { position: static; flex: 0 1 auto; min-height: 0; max-height: 40%; }
     #mapbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 6px; }
     #mapbar button, #mapbar select { background: #2a2a2a; color: #eee; border: 1px solid #555; border-radius: 4px; cursor: pointer; }
     #maps { display: flex; flex-direction: column; }
@@ -302,7 +307,7 @@
     const withMap = document.body.classList.contains("withmap");
     app.style.zoom = 1;
     placeSections();
-    const width = document.documentElement.clientWidth, height = Math.max(200, innerHeight - document.querySelector("header").offsetHeight);
+    const width = Math.floor(document.documentElement.getBoundingClientRect().width), height = Math.max(200, innerHeight - document.querySelector("header").offsetHeight);
     const natural = app.offsetWidth, tall = app.offsetHeight;
     // fenêtre étroite : pas de place à côté, la carte passe dessous
     const strip = withMap && (width < 800 || prefs.dock === "top" || prefs.dock === "bottom");
@@ -316,10 +321,11 @@
     placeSections();
     if (!withMap) return;
 
+    map.classList.toggle("beside", beside);
     Object.assign(map.style, {
-      width: strip ? "100%" : "", maxWidth: "none", position: beside ? "sticky" : "static", top: "0", maxHeight: beside ? innerHeight + "px" : "none",
+      width: strip ? "100%" : "", maxWidth: "none", position: beside ? "sticky" : "static", top: "0", maxHeight: beside ? innerHeight - document.querySelector("header").offsetHeight + "px" : "none",
     });
-    const inside = map.clientWidth - 16, byHeight = Math.max(360, (innerHeight - 130) * .85);
+    const inside = beside ? map.querySelector("#maps").clientWidth - 4 : map.clientWidth - 16, byHeight = Math.max(360, (innerHeight - 170) * .85);
     const base = Math.min(strip && inside >= 700 ? (inside - 6) / 2 : inside, byHeight);
     map.querySelectorAll(".mapbox").forEach(m => { m.style.maxWidth = "none"; m.style.flex = "none"; m.style.width = Math.max(200, base * prefs.map / 100) + "px"; });
   }
