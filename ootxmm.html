@@ -158,6 +158,7 @@ const SHORT = { "Woodfall": "Woodf.", "Snowhead": "Snowh.", "Great Bay": "G. Bay
 // récompense de donjon : clic = obtenue ; clic droit / molette = donjon indiqué dessous
 function reward(id, x, y, name, image, temples) {
   const c = cell(x, y, name);
+  c.removeAttribute("title");   // récompenses : pas de nom au survol
   c.innerHTML = `<img alt="" src="${image}"><span class="tag"></span>`;
   const draw = () => {
     c.querySelector("img").classList.toggle("off", !state[id]);

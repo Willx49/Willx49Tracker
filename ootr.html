@@ -335,7 +335,7 @@ const CELLS = {};   // id -> { def, max, update }
 function makeCell(def, render) {
   const el = document.createElement("div");
   el.className = "cell";
-  el.title = def.name;
+  if (!def.notip) el.title = def.name;
   const img = document.createElement("img");
   img.draggable = false;
   const badge = document.createElement("span");
@@ -404,7 +404,7 @@ function renderDef(def, el, img, badge) {
     const fb = def.fallback || (def.fallbacks && def.fallbacks[def.images[idx]]);
     img.onerror = fb ? () => { img.onerror = null; img.src = fb; } : null;
     img.src = IMG(def.images[idx]);
-    if (def.names) el.title = def.names[idx];
+    if (def.names && !def.notip) el.title = def.names[idx];
     if (def.captions) { const c = el.querySelector(".rwlabel"); if (c) c.textContent = def.captions[idx]; }
     el.classList.toggle("off", v === 0);
     el.classList.toggle("gold", !!def.goldAt && v >= def.goldAt);
@@ -424,6 +424,7 @@ function fill(gridId, list) {
 }
 fill("g-items", ITEMS);
 fill("g-equip", EQUIP);
+QUEST.forEach(d => d.notip = true);   // récompenses : pas de nom au survol
 fill("g-quest", QUEST.filter(d => !d.id.endsWith("_m")));   // pierres spirituelles
 fill("g-medals", QUEST.filter(d => d.id.endsWith("_m")));   // médaillons
 SONGS.forEach(d => d.checkable = true);

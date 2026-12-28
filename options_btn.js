@@ -84,10 +84,12 @@
 
 // WillxTracker : taille de la fenêtre enregistrée PAR tracker, avec cadenas (seulement dans l'application de bureau).
 // Déverrouillé : tu tires les bords comme d'habitude et la taille est retenue. Verrouillé : la taille est fixée.
+// L'accueil (choix du jeu) retient aussi sa taille : on la retrouve en revenant d'un tracker (sans cadenas).
 (function () {
   const PAGE = location.pathname.split("/").pop() || "index.html";
   const KEY = "willxtracker.winsize." + PAGE;
   const isTracker = !!document.querySelector("header") && PAGE !== "index.html" && PAGE !== "credits.html";
+  const keeps = isTracker || PAGE === "index.html";      // pages qui retiennent leur taille
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
   const store = o => localStorage.setItem(KEY, JSON.stringify(o));
 
@@ -97,12 +99,28 @@
   }
 
   whenApi(async api => {
-    let saved = isTracker ? load() : {};
+    let saved = keeps ? load() : {};
     let ready = false;                                   // on n'enregistre pas pendant la restauration
     if (saved.w && saved.h) await api.set_size(saved.w, saved.h);
     await api.set_lock(!!(isTracker && saved.locked));    // pages sans cadenas (choix du jeu...) : jamais verrouillées
     setTimeout(() => { ready = true; }, 1200);
-    if (!isTracker) return;
+    if (!keeps) return;
+
+    let timer;
+    window.addEventListener("resize", () => {            // déverrouillé : la nouvelle taille est retenue
+      if (!ready || saved.locked) return;
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        const [w, h] = await api.get_size();
+        saved = { ...saved, w, h }; store(saved);
+      }, 500);
+    });
+
+    if (!isTracker) {
+      // jamais réglée : la taille du démarrage sert de taille de l'accueil
+      if (!saved.w) { const [w, h] = await api.get_size(); saved = { w, h }; store(saved); }
+      return;
+    }
 
     const btn = document.createElement("button");
     btn.type = "button"; btn.id = "sizelock";
@@ -121,16 +139,6 @@
       store(saved);
       await api.set_lock(saved.locked);
       paint();
-    });
-
-    let timer;
-    window.addEventListener("resize", () => {            // déverrouillé : la nouvelle taille est retenue
-      if (!ready || saved.locked) return;
-      clearTimeout(timer);
-      timer = setTimeout(async () => {
-        const [w, h] = await api.get_size();
-        saved = { ...saved, w, h }; store(saved);
-      }, 500);
     });
   });
 })();
