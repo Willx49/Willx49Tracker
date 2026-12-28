@@ -116,7 +116,7 @@
     #mapview.mix > :not(#mixpool) { display: none !important; }
     #mapview.mix > #mixpool { display: block; }
     #mixpool button, #mixpool select, #mixpool input, #mixpool textarea { background: #2a2a30; color: #eee; border: 1px solid #555; border-radius: 4px; font: inherit; padding: 3px 7px; }
-    #mixpool button { cursor: pointer; } #mixpool button.active { background: #2f6f4a; border-color: #6c9; }
+    #mixpool button { cursor: pointer; } #mixpool button:disabled { opacity: .4; cursor: default; } #mixpool button.active { background: #2f6f4a; border-color: #6c9; }
     #mixhead, #mixtabs, #mixplace { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
     #mixhead b.title { font-size: 16px; margin-right: 6px; }
     #mixbody { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
@@ -190,16 +190,37 @@
   const doorsOf = view => doorIds.filter(id => view === "inside" ? isInside(id) : view === "dungeon" ? isDungeon(id) : DOORS[id].a === view);
   const onWay = id => !!path && path.some(s => s.door === id);
   function select(id) { sel = id; choosing = false; draw(); }
+  // « Retour » : les endroits d'où l'on est parti (après avoir noté une porte, suivi un trajet…)
+  const history = [];
+  const here = () => ({ view: S.view, pos: S.pos, at: S.at || "" });
+  function remember(spot) { history.push(spot); if (history.length > 30) history.shift(); }
+  function back() {
+    const spot = history.pop();
+    if (!spot) return;
+    Object.assign(S, spot); sel = null; choosing = false; keep(); draw();
+  }
   function show(view) { S.view = view; keep(); draw(); }
-  function showDoor(id) { S.view = viewOf(id); keep(); select(id); }
+  function showDoor(id, from) {
+    const next = viewOf(id);
+    if (from) remember(from); else if (next !== S.view) remember(here());
+    S.view = next; keep(); select(id);
+  }
   function pick(id) {
     if (choosing && sel && id !== sel) {
+      // on reviendra à la porte qu'on est en train de noter, pas à la carte où on a cliqué la sortie
+      const from = DOORS[sel] ? { view: viewOf(sel), pos: DOORS[sel].f, at: sel } : { ...here(), view: "one" };
       if (ONES.some(o => o.id === sel)) { S.ones[sel] = id; keep(); }
       else link(sel, id);
       S.pos = DOORS[id].f; S.at = id; choosing = false;   // on vient de passer la porte : on est de l'autre côté
-      return showDoor(id);
+      return showDoor(id, from);
     }
-    select(id);
+    const to = S.links[id];
+    if (!to) return select(id);
+    // porte déjà notée : on va directement dans la zone ; le panneau reste sur la porte (notes, effacer)
+    const from = { ...here(), view: S.view };
+    S.pos = DOORS[to].f; S.at = to; S.view = viewOf(to);
+    if (S.view !== from.view || S.pos !== from.pos) remember(from);
+    keep(); select(id);
   }
 
   // portes à marquer : celle à côté de laquelle on est, et celle de la destination
@@ -338,7 +359,7 @@
       side.appendChild(heading(ONE_NAMES[one.n] || one.n));
       const to = S.ones[one.id];
       if (to) {
-        side.append(line(`Mène à : ${arrival(to)}`), button("J'y suis", () => { S.pos = DOORS[to].f; S.at = to; showDoor(to); }),
+        side.append(line(`Mène à : ${arrival(to)}`), button("J'y suis", () => { const from = here(); S.pos = DOORS[to].f; S.at = to; showDoor(to, from); }),
           button("Effacer", () => { delete S.ones[one.id]; keep(); draw(); }));
         noteBox(side, DOORS[to].f);
       } else chooser(side);
@@ -347,7 +368,7 @@
       side.appendChild(heading(`Porte : ${doorName(sel)}`));
       const bring = button("Chemin jusqu'ici", () => { $("#mixgoal").value = nameOf(d.f); goTo(d.f, nameOf(d.f)); });
       if (to) {
-        side.append(line(`Mène à : ${arrival(to)}`), button("J'y vais", () => { S.pos = DOORS[to].f; S.at = to; showDoor(to); }),
+        side.append(line(`Mène à : ${arrival(to)}`), button("J'y vais", () => { const from = here(); S.pos = DOORS[to].f; S.at = to; showDoor(to, from); }),
           button("Je suis ici", () => { S.pos = d.f; S.at = sel; keep(); draw(); }), bring, button("Effacer", () => { unlink(sel); keep(); draw(); }));
         noteBox(side, DOORS[to].f);
       } else {
@@ -380,7 +401,11 @@
     areas.value = MAPS[S.view] ? S.view : "";
     areas.className = MAPS[S.view] ? "active" : "";
     areas.addEventListener("change", () => { if (areas.value) show(areas.value); });
-    $("#mixtabs").replaceChildren(areas, ...Object.keys(VIEWS).map(view => {
+    const last = history[history.length - 1];
+    const undo = button(last ? `◀ Retour à ${VIEWS[last.view] || last.view}` : "◀ Retour", back);
+    undo.id = "mixback";
+    undo.disabled = !last;
+    $("#mixtabs").replaceChildren(undo, areas, ...Object.keys(VIEWS).map(view => {
       const b = button(`${VIEWS[view]} ${count(view)}`, () => show(view));
       if (S.view === view) b.className = "active";
       return b;
@@ -397,11 +422,13 @@
 
   // la carte suit : la prochaine porte à prendre, sinon la destination
   function go(next) {
+    const from = here();
     goal = next; sel = null; choosing = false;
     path = route(goal.test);
     const step = path?.find(s => s.door && DOORS[s.door].a);
     const at = step?.door || (path?.length === 0 && S.pos && locate(S.pos)) || (goal.at && locate(goal.at));
     if (at) S.view = DOORS[at].a;
+    if (S.view !== from.view) remember(from);
     keep(); draw();
   }
   const goTo = (region, name) => go({ name, at: region, test: r => r === region });
@@ -432,7 +459,7 @@
   $("#mixreset").addEventListener("click", async () => {
     const text = "Effacer toutes les entrées et les notes Mixpool ? Le reste du tracker est gardé.";
     if (!await (typeof askConfirm === "function" ? askConfirm(text) : confirm(text))) return;
-    S.links = {}; S.ones = {}; S.notes = {}; S.pos = ""; sel = null; goal = null; $("#mixgoal").value = ""; keep(); draw();
+    S.links = {}; S.ones = {}; S.notes = {}; S.pos = ""; history.length = 0; sel = null; goal = null; $("#mixgoal").value = ""; keep(); draw();
   });
   // ---------- ouvrir / fermer : Mixpool prend la place de la carte, avec ses réglages de placement ----------
   const openBtn = document.getElementById("togglemix"), mapBtn = document.getElementById("togglemap");

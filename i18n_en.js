@@ -1,5 +1,7 @@
 // WillxTracker : traductions français -> anglais (utilisé par i18n.js).
 window.WT_EN = {
+"◀ Retour": "◀ Back",
+"◀ Retour à ${x}": "◀ Back to ${x}",
 "De": "From",
 "À": "To",
 "Où tu es (ex. : Kakariko Village)": "Where you are (e.g. Kakariko Village)",
