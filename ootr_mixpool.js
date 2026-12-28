@@ -34,6 +34,8 @@
     return (reachCache[region] = seen);
   }
   const doorIds = Object.keys(DOORS);
+  // salle de boss : on y entre par une porte, mais on n'en ressort que par le warp bleu (pas de sens inverse)
+  const isRoom = id => DOORS[id].k === "Boss" && DOORS[id].f.endsWith(" Boss Room");
   const isInside = id => !DOORS[id].a && !DATA.zone[DOORS[id].f];
   const isDungeon = id => !DOORS[id].a && !isInside(id);
 
@@ -53,7 +55,7 @@
   // ---------- warp bleu (pas mélangé) ----------
   // Après le boss, il ressort du donjon d'où l'on est venu : là où mène la sortie de ce donjon. Si la salle du boss a été
   // atteinte par une porte qui n'est pas dans un donjon, il ramène devant cette porte.
-  const roomDoor = region => region.endsWith(" Boss Room") ? doorIds.find(id => DOORS[id].f === region) : null;
+  const roomDoor = region => doorIds.find(id => isRoom(id) && DOORS[id].f === region);
   function blueWarp(region) {
     const room = roomDoor(region), from = room && S.links[room];
     if (!from) return null;
@@ -79,7 +81,7 @@
       push(DOORS[to].f, one.k === "warp" ? 150 : 300, [{ one, to }]);
     }
     const byFrom = {};
-    for (const id of doorIds) if (S.links[id]) (byFrom[DOORS[id].f] ||= []).push(id);
+    for (const id of doorIds) if (S.links[id] && !isRoom(id)) (byFrom[DOORS[id].f] ||= []).push(id);
     while (queue.length) {
       queue.sort((a, b) => b.cost - a.cost);
       const { region, cost, path } = queue.pop();
@@ -106,7 +108,8 @@
         if (seen.has(here)) continue;
         seen.add(here);
         const near = reach(here), around = doorIds.filter(id => near.has(DOORS[id].f));
-        const drawn = around.find(id => onMap(id) && DOORS[id].f === here) || around.find(onMap);
+        const shown = id => onMap(id) && !isRoom(id);
+        const drawn = around.find(id => shown(id) && DOORS[id].f === here) || around.find(shown);
         if (drawn) return drawn;
         for (const id of around) {
           const other = S.links[id] || (vanilla ? DOORS[id].r : null);
@@ -120,6 +123,8 @@
   }
   // la carte à montrer pour une porte : la sienne, sinon celle de l'endroit où elle se trouve
   function viewOf(id) {
+    // salle de boss : on reste sur la carte de la porte par laquelle on y est entré
+    if (isRoom(id) && S.links[id] && onMap(S.links[id])) return onMap(S.links[id]);
     if (onMap(id)) return onMap(id);
     const other = S.links[id];
     if (other && onMap(other)) return onMap(other);
@@ -205,7 +210,7 @@
       all.find(([n]) => t.split(/\s+/).every(w => n.toLowerCase().includes(w))) || null;
   }
 
-  const doorsOf = view => doorIds.filter(id => view === "inside" ? isInside(id) : view === "dungeon" ? isDungeon(id) : onMap(id) === view);
+  const doorsOf = view => doorIds.filter(id => !isRoom(id) && (view === "inside" ? isInside(id) : view === "dungeon" ? isDungeon(id) : onMap(id) === view));
   const onWay = id => !!path && path.some(s => s.door === id);
   function select(id) { sel = id; choosing = false; draw(); }
   // « Retour » : les endroits d'où l'on est parti (après avoir noté une porte, suivi un trajet…)
@@ -298,7 +303,9 @@
       box.id = "mixmap";
       box.style.aspectRatio = `${m.w} / ${m.h}`;
       box.innerHTML = `<img alt="" src="items/ootr/map/${m.f}.jpg">`;
-      doorsOf(view).forEach(id => box.appendChild(square(id)));
+      // la salle du boss n'apparaît que pour la désigner comme sortie (« Choisir sur la carte »)
+      const rooms = choosing ? doorIds.filter(id => isRoom(id) && onMap(id) === view) : [];
+      [...doorsOf(view), ...rooms].forEach(id => box.appendChild(square(id)));
       main.appendChild(box);
       return;
     }
@@ -381,6 +388,13 @@
           button("Effacer", () => { delete S.ones[one.id]; keep(); draw(); }));
         noteBox(side, DOORS[to].f);
       } else chooser(side);
+    } else if (sel && isRoom(sel)) {
+      const d = DOORS[sel], to = S.links[sel];
+      side.appendChild(heading(d.f));
+      if (to) side.appendChild(line(`Entrée par : ${doorName(to)}`));
+      side.appendChild(button("Chemin jusqu'ici", () => { $("#mixgoal").value = nameOf(d.f); goTo(d.f, nameOf(d.f)); }));
+      if (to) side.appendChild(button("Effacer", () => { unlink(sel); keep(); draw(); }));
+      noteBox(side, d.f);
     } else if (sel) {
       const d = DOORS[sel], to = S.links[sel];
       side.appendChild(heading(`Porte : ${doorName(sel)}`));
@@ -407,7 +421,7 @@
       }));
     }
     if (S.pos) {
-      const near = reach(S.pos), here = doorIds.filter(id => near.has(DOORS[id].f));
+      const near = reach(S.pos), here = doorIds.filter(id => !isRoom(id) && near.has(DOORS[id].f));
       side.appendChild(heading(`Portes à pied d'ici (${here.filter(id => !S.links[id]).length} inconnues)`));
       here.sort((a, b) => !S.links[a] - !S.links[b]).forEach(id => {
         side.appendChild(row(id, doorName(id), showDoor));
@@ -418,7 +432,7 @@
   function draw() {
     path = goal ? route(goal.test) : null;
     // on ne marque une porte que si on sait laquelle : une région au complet n'en désigne aucune
-    hereDoor = S.at && DOORS[S.at]?.f === S.pos ? (onMap(S.at) ? S.at : locate(S.pos)) : S.pos && !ORDER.includes(S.pos) ? locate(S.pos) : null;
+    hereDoor = S.at && DOORS[S.at]?.f === S.pos ? (onMap(S.at) && !isRoom(S.at) ? S.at : locate(S.pos)) : S.pos && !ORDER.includes(S.pos) ? locate(S.pos) : null;
     goalDoor = goal?.at && !ORDER.includes(goal.at) ? locate(goal.at) : null;
     const count = view => {
       const list = view === "one" ? ONES.map(o => !!S.ones[o.id]) : doorsOf(view).map(id => !!S.links[id]);
@@ -487,7 +501,7 @@
     field.addEventListener("focus", () => field.select());
   }
   $("#mixnear").addEventListener("click", () => { $("#mixgoal").value = ""; go({ name: "la porte inconnue la plus proche", at: null,
-    test: region => doorIds.some(id => DOORS[id].f === region && !S.links[id]) }); });
+    test: region => doorIds.some(id => !isRoom(id) && DOORS[id].f === region && !S.links[id]) }); });
   $("#mixnames").addEventListener("change", e => { S.names = e.target.checked; keep(); draw(); });
   $("#mixreset").addEventListener("click", async () => {
     const text = "Effacer toutes les entrées et les notes Mixpool ? Le reste du tracker est gardé.";

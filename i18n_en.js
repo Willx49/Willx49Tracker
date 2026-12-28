@@ -1,5 +1,6 @@
 // WillxTracker : traductions français -> anglais (utilisé par i18n.js).
 window.WT_EN = {
+"Entrée par : ${x}": "Entered through: ${x}",
 "Warp bleu": "Blue warp",
 "Prendre le warp bleu": "Take the blue warp",
 "Note d'abord par quelle porte tu entres dans cette salle.": "First note which door leads into this room.",
