@@ -21,6 +21,7 @@
     #app.wide2 > section.side { max-width: none; }
     #app.wide2 > section:not(.side) { justify-self: center; width: 609px; }
     .game.oot { background: linear-gradient(var(--oot-a), var(--oot-b)); box-shadow: inset 0 0 0 2px var(--oot-line); }
+    .game.rew { background: linear-gradient(#3a3a4a, #23232d); box-shadow: inset 0 0 0 2px #8a8aa8; }
     .game.mm { background: linear-gradient(var(--mm-a), var(--mm-b)); box-shadow: inset 0 0 0 2px var(--mm-line); }
     .box, .box.mm { border-color: var(--boxes); }
     #sec-hints { padding: 4px 14px 8px; }
@@ -175,10 +176,12 @@
   showHint(localStorage.getItem(HINT) === "1");
 
   // ---------- Onglets déplaçables, côte à côte, verrou ----------
-  const NAMES = { "sec-oot": "OCARINA OF TIME", "sec-mm": "MAJORA'S MASK", "sec-hints": "HINT" }, IDS = Object.keys(NAMES);
+  const NAMES = { "sec-oot": "OCARINA OF TIME", "sec-rew": "REWARDS", "sec-mm": "MAJORA'S MASK", "sec-hints": "HINT" }, IDS = Object.keys(NAMES);
   const ORDER = "willxtracker.ootxmm.order", SIDES = "willxtracker.ootxmm.sides", LOCK = "willxtracker.ootxmm.locked";
   const sec = id => document.getElementById(id);
   let order = read(ORDER, []).filter(id => IDS.includes(id));
+  // « Rewards », ajouté après coup, se place sous Ocarina of Time même si l'ordre était déjà enregistré
+  if (order.length && !order.includes("sec-rew")) order.splice(order.indexOf("sec-oot") + 1, 0, "sec-rew");
   IDS.forEach(id => { if (!order.includes(id)) order.push(id); });
   let sides = read(SIDES, []).filter(id => IDS.includes(id));
 

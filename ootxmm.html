@@ -12,6 +12,8 @@
   .stage { position: relative; width: 609px; }
   #stage-oot { height: 416px; }
   #stage-mm { height: 454px; }
+  #stage-rew { height: 82px; }
+  .game.rew { top: 7px; height: 70px; }
 
   .game, .box, .cell, .title, .sub { position: absolute; }
   .game { left: 14px; width: 581px; border: 1px solid #0008; }
@@ -57,6 +59,7 @@
 <div id="wrap">
   <div id="app">
     <section id="sec-oot"><div class="stage" id="stage-oot"></div></section>
+    <section id="sec-rew"><div class="stage" id="stage-rew"></div></section>
     <section id="sec-mm"><div class="stage" id="stage-mm"></div></section>
     <section id="sec-hints"><div class="hintgrid" id="g-hint"></div></section>
   </div>
@@ -151,6 +154,7 @@ function pair(x, y, name, a, b) {
   c.addEventListener("contextmenu", e => { e.preventDefault(); flip(b[0]); });
   draw();
 }
+const SHORT = { "Woodfall": "Woodf.", "Snowhead": "Snowh.", "Great Bay": "G. Bay" };
 // récompense de donjon : clic = obtenue ; clic droit / molette = donjon indiqué dessous
 function reward(id, x, y, name, image, temples) {
   const c = cell(x, y, name);
@@ -158,7 +162,8 @@ function reward(id, x, y, name, image, temples) {
   const draw = () => {
     c.querySelector("img").classList.toggle("off", !state[id]);
     const tag = c.querySelector(".tag");
-    tag.textContent = temples[state["tmp_" + id] || 0] || "????";
+    const temple = temples[state["tmp_" + id] || 0] || "????";
+    tag.textContent = SHORT[temple] || temple;   // noms abrégés : les récompenses sont côte à côte
     tag.classList.toggle("long", tag.textContent.length > 6);
   };
   DRAW[id] = draw; MAX[id] = 1;
@@ -167,7 +172,11 @@ function reward(id, x, y, name, image, temples) {
   c.addEventListener("contextmenu", e => { e.preventDefault(); move(1); });
   c.addEventListener("wheel", e => { e.preventDefault(); move(e.deltaY < 0 ? 1 : -1); }, { passive: false });
   draw();
+  return c;
 }
+// les récompenses des deux jeux sont réunies dans leur propre onglet, entre Ocarina of Time et Majora's Mask
+const REWARDS = document.getElementById("stage-rew");
+function toRewards(e, x, y) { REWARDS.appendChild(e); e.style.left = x + "px"; e.style.top = y + "px"; return e; }
 
 // Go Mode : un par jeu ; l'image se choisit dans le menu Thème
 function gomode(id, x, y, name) {
@@ -189,8 +198,8 @@ GOMODE_IMG.oot = gomode("gomode", 488, 18, "Go Mode (Ocarina of Time)");
 box("oot", "Items", 26, 63, 297, 144);
 box("oot", "Equipments", 26, 224, 141, 182);
 box("oot", "Songs", 182, 224, 141, 182);
-box("oot", "Trade items", 336, 63, 93, 343);
-box("oot", "Dungeons", 443, 63, 140, 343);
+box("oot", "Trade items", 336, 63, 113, 343);
+box("oot", "Dungeons", 463, 63, 120, 343);
 
 item("slingshot", 44, 79, "Lance-pierre", [O("fairy_slingshot_default"), O("fairy_slingshot_upgrade_1"), O("fairy_slingshot_upgrade_2")]);
 item("boomerang", 84, 79, "Boomerang", [O("boomerang")]);
@@ -233,18 +242,18 @@ item("dmagic", 126, 363, "Magie → Double magie", [O("magic_1"), O("magic_2")])
  ["requiem", "requiem_of_spirit", "Requiem de l'Esprit"], ["nocturne", "nocturne_of_shadow", "Nocturne de l'Ombre"], ["prelude", "prelude_of_light", "Prélude de la Lumière"]]
   .forEach(([id, img, name], i) => item("song_" + id, [200, 242, 284][i % 3], [241, 281, 321, 361][Math.floor(i / 3)], name + " (clic droit : ✔)", [O(img)], { check: true }));
 
-el("div", "sub", 346, 80, "CHILD :");
-el("div", "sub", 346, 185, "ADULT :");
-item("weird_egg", 347, 96, "Œuf étrange → Poule", [O("weird_egg"), O("chicken")]);
-item("zelda_letter", 386, 96, "Lettre de Zelda", [O("zeldas_letter")]);
-item("skull_mask", 347, 137, "Masque de Skull", [O("skull_mask")]);
-item("truth_mask", 386, 137, "Masque de Vérité", [O("mask_of_truth")]);
+el("div", "sub", 356, 80, "CHILD :");
+el("div", "sub", 356, 185, "ADULT :");
+item("weird_egg", 357, 96, "Œuf étrange → Poule", [O("weird_egg"), O("chicken")]);
+item("zelda_letter", 396, 96, "Lettre de Zelda", [O("zeldas_letter")]);
+item("skull_mask", 357, 137, "Masque de Skull", [O("skull_mask")]);
+item("truth_mask", 396, 137, "Masque de Vérité", [O("mask_of_truth")]);
 [["pocket", "Œuf de poche → Poule de poche", ["pocket_egg", "pocket_cucco"]], ["cojiro", "Cojiro", ["cojiro"]],
  ["mushroom", "Champignon étrange", ["odd_mushroom"]], ["potion", "Potion étrange", ["odd_potion"]],
  ["saw", "Scie du braconnier", ["poachers_saw"]], ["broken_sword", "Épée goron cassée", ["gorons_sword_broken"]],
  ["prescription", "Ordonnance", ["prescription"]], ["frog", "Grenouille œil-globuleux", ["eyeball_frog"]],
  ["drops", "Gouttes pour les yeux", ["eye_drops"]], ["claim", "Certificat", ["claim_check"]]]
-  .forEach(([id, name, imgs], i) => item("trade_" + id, i % 2 ? 386 : 347, [201, 241, 282, 322, 363][Math.floor(i / 2)], name, imgs.map(O)));
+  .forEach(([id, name, imgs], i) => item("trade_" + id, i % 2 ? 396 : 357, [201, 241, 282, 322, 363][Math.floor(i / 2)], name, imgs.map(O)));
 
 // donjons proposés sous les récompenses : ceux des deux jeux (mélange), ceux du jeu en premier.
 // L'ordre des premiers noms ne change pas : les choix déjà enregistrés restent bons.
@@ -252,21 +261,25 @@ const OOT_DUNGEONS = ["Deku", "DC", "Jabu", "Forest", "Fire", "Water", "Shadow",
 const MM_DUNGEONS = ["Woodfall", "Snowhead", "Great Bay", "Stone T."];
 const OOT_TEMPLES = ["", "Free", ...OOT_DUNGEONS, ...MM_DUNGEONS];
 const MM_TEMPLES = ["", "Free", ...MM_DUNGEONS, ...OOT_DUNGEONS];
-reward("kokiri", 461, 80, "Émeraude Kokiri", O("kokiri_emerald"), OOT_TEMPLES);
-reward("goron", 503, 80, "Rubis Goron", O("gorons_ruby"), OOT_TEMPLES);
-reward("zora", 545, 80, "Saphir Zora", O("zoras_sapphire"), OOT_TEMPLES);
+toRewards(el("div", "game rew", 14, 14), 14, 7);
+const rewBox = el("div", "box rew", 26, 63, "<h3>Rewards</h3>");
+toRewards(rewBox, 26, 22);
+rewBox.style.width = "557px"; rewBox.style.height = "46px";
+// une seule ligne : les 3 pierres, les 6 médaillons puis les 4 restes, avec un petit espace entre les groupes
+[["kokiri", "Émeraude Kokiri", "kokiri_emerald"], ["goron", "Rubis Goron", "gorons_ruby"], ["zora", "Saphir Zora", "zoras_sapphire"]]
+  .forEach(([id, name, img], i) => toRewards(reward(id, 0, 63, name, O(img), OOT_TEMPLES), 37 + i * 41, 31));
 [["forest", "Forest", "Médaillon de la Forêt", 5], ["fire", "Fire", "Médaillon du Feu", 8], ["water", "Water", "Médaillon de l'Eau", 6],
  ["shadow", "Shadow", "Médaillon de l'Ombre", 5], ["spirit", "Spirit", "Médaillon de l'Esprit", 5], ["light", "Ganon", "Médaillon de la Lumière", 2]]
   .forEach(([id, label, medal, keys], i) => {
-    const y = [120, 160, 201, 241, 282, 322][i];
-    reward(id + "_m", 461, y, medal, O(id + "_medallion"), OOT_TEMPLES);
-    el("div", "sub", 510, y - 6, label.toUpperCase());
-    count(id + "_keys", 503, y, label + " : petites clés", O("small_key"), keys);
-    item(id + "_boss", 545, y, label + " : clé du boss", [O("boss_key")]);
+    const y = 92 + i * 43;
+    toRewards(reward(id + "_m", 0, 63, medal, O(id + "_medallion"), OOT_TEMPLES), 166 + i * 41, 31);
+    el("div", "sub", 493, y - 6, label.toUpperCase());
+    count(id + "_keys", 486, y, label + " : petites clés", O("small_key"), keys);
+    item(id + "_boss", 526, y, label + " : clé du boss", [O("boss_key")]);
   });
 [["botw", "BOTW", 3], ["fortress", "FORT.", 4], ["gtg", "GTG", 9]].forEach(([id, label, max], i) => {
-  el("div", "sub", [463, 505, 549][i], 357, label);
-  count(id + "_keys", [461, 503, 545][i], 367, label + " : petites clés", O("small_key"), max);
+  el("div", "sub", [468, 507, 550][i], 357, label);
+  count(id + "_keys", [466, 505, 544][i], 367, label + " : petites clés", O("small_key"), max);
 });
 
 // ================= Majora's Mask =================
@@ -276,8 +289,8 @@ GOMODE_IMG.mm = gomode("mm_gomode", 488, 422, "Go Mode (Majora's Mask)");
 box("mm", "Items and trade items", 26, 470, 403, 146);
 box("mm", "Equipments", 443, 470, 140, 146);
 box("mm", "Masks", 26, 637, 297, 207);
-box("mm", "Songs", 336, 637, 93, 207);
-box("mm", "Dungeons", 443, 637, 140, 207);
+box("mm", "Songs", 336, 637, 113, 207);
+box("mm", "Dungeons", 463, 637, 120, 207);
 
 item("mm_ocarina", 45, 489, "Ocarina du Temps", [M("ocarina_of_time")]);
 item("mm_bow", 88, 489, "Arc du Héros (carquois)", Array(3).fill(M("heros_bow")), { nums: [30, 40, 50] });
@@ -323,17 +336,17 @@ count("fairy_stonetower", 545, 571, "Stone Tower : fées égarées", M("fairy_st
  ["epona", "eponas_song_edit", "Chant d'Epona"], ["nova", "new_wave_bossa_nova", "Bossa Nova des Flots"],
  ["soaring", "song_of_soaring_edit", "Chant de l'Envol"], ["elegy", "elegy_of_emptiness", "Élégie du Vide"],
  ["storms", "song_of_storms_edit", "Chant des Tempêtes"], ["oath", "oath_to_order", "Ode de l'Appel"]]
-  .forEach(([id, img, name], i) => item("mm_song_" + id, i % 2 ? 388 : 347, [652, 690, 727, 763, 799][Math.floor(i / 2)], name + " (clic droit : ✔)",
+  .forEach(([id, img, name], i) => item("mm_song_" + id, i % 2 ? 398 : 357, [652, 690, 727, 763, 799][Math.floor(i / 2)], name + " (clic droit : ✔)",
     id === "lullaby" ? [M("lullaby_intro_edit"), M(img)] : [M(img)], { check: true }));
 
 [["woodfall", "WOODFALL", "odolwas_remains", "Restes d'Odolwa", 1], ["snowhead", "SNOWHEAD", "gohts_remains", "Restes de Goht", 3],
  ["greatbay", "GREAT BAY", "gyorgs_remains", "Restes de Gyorg", 1], ["stonetower", "STONE TOWER", "twinmolds_remains", "Restes de Twinmold", 4]]
   .forEach(([id, label, img, remains, keys], i) => {
     const y = [654, 702, 750, 799][i];
-    reward("mm_" + id, 461, y, remains, M(img), MM_TEMPLES);
-    el("div", "sub", 505, y - 10, label);
-    count(id + "_keys", 503, y, label + " : petites clés", M("small_key"), keys);
-    item(id + "_boss", 545, y, label + " : clé du boss", [M("boss_key")]);
+    toRewards(reward("mm_" + id, 0, 63, remains, M(img), MM_TEMPLES), 418 + i * 41, 31);
+    el("div", "sub", 488, y - 10, label);
+    count(id + "_keys", 486, y, label + " : petites clés", M("small_key"), keys);
+    item(id + "_boss", 526, y, label + " : clé du boss", [M("boss_key")]);
   });
 
 // ---------- Auto-tracking N64 (BizHawk) via lua/ootxmm_autotracker.lua ----------
