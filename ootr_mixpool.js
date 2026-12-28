@@ -10,7 +10,7 @@
   const keep = () => localStorage.setItem(KEY, JSON.stringify(S));
   const MAPS = Object.fromEntries(OOTDATA.maps.map(m => [m.id, m]));
   // la carte où une porte est dessinée : une région (`a`) ou un donjon (`m`)
-  const onMap = id => DOORS[id].a || DOORS[id].m;
+  const onMap = id => DOORS[id]?.a || DOORS[id]?.m;
   const inOrder = names => OOTDATA.maps.map(m => m.id).filter(id => names.includes(id));
   const ORDER = inOrder(Object.values(DOORS).map(d => d.a));
   const DUNGEONS = inOrder(Object.values(DOORS).map(d => d.m));
@@ -50,6 +50,19 @@
   function link(id, other) { unlink(id); unlink(other); S.links[id] = other; S.links[other] = id; keep(); }
   const note = region => S.notes[region] || "";
 
+  // ---------- warp bleu (pas mélangé) ----------
+  // Après le boss, il ressort du donjon d'où l'on est venu : là où mène la sortie de ce donjon. Si la salle du boss a été
+  // atteinte par une porte qui n'est pas dans un donjon, il ramène devant cette porte.
+  const roomDoor = region => region.endsWith(" Boss Room") ? doorIds.find(id => DOORS[id].f === region) : null;
+  function blueWarp(region) {
+    const room = roomDoor(region), from = room && S.links[room];
+    if (!from) return null;
+    const dungeon = DATA.zone[DOORS[from].f];
+    if (!dungeon) return { room, to: from };
+    const exit = doorIds.find(id => DOORS[id].k.startsWith("Dungeon") && !DOORS[id].a && DATA.zone[DOORS[id].f] === dungeon);
+    return { room, to: S.links[exit] || null };
+  }
+
   // ---------- chemin le plus court (seulement avec ce qui est noté) ----------
   const songOk = one => !SONGS[one.n] || (typeof get === "function" && get(SONGS[one.n]) > 0);
   // `goal(region)` : vrai quand on est arrivé. Coût : marcher 1, une porte 100, un chant 150, repartir du départ 300.
@@ -73,6 +86,8 @@
       if (cost > best.get(region)) continue;
       if (goal(region)) return path;
       for (const next of DATA.walk[region] || []) push(next, cost + 1, path);
+      const blue = blueWarp(region);
+      if (blue?.to) push(DOORS[blue.to].f, cost + 100, [...path, { blue: blue.room, to: blue.to }]);
       for (const id of byFrom[region] || []) push(DOORS[S.links[id]].f, cost + 100, [...path, { door: id, to: S.links[id] }]);
       for (const one of ONES) if (one.f === region && S.ones[one.id] && (one.k === "owl" || one.k === "stream"))
         push(DOORS[S.ones[one.id]].f, cost + 100, [...path, { one, to: S.ones[one.id] }]);
@@ -350,9 +365,9 @@
       else path.forEach((step, i) => {
         const el = document.createElement("div");
         el.className = "mixrow";
-        const what = step.one ? ONE_NAMES[step.one.n] || step.one.n : doorName(step.door);
+        const what = step.blue ? "Warp bleu" : step.one ? ONE_NAMES[step.one.n] || step.one.n : doorName(step.door);
         el.innerHTML = `<b>${i + 1}.</b><span>${esc(what)}<br><small>↳ ${esc(arrival(step.to))}</small></span>`;
-        el.addEventListener("click", () => step.door ? showDoor(step.door) : (S.view = "one", select(step.one.id)));
+        el.addEventListener("click", () => step.one ? (S.view = "one", select(step.one.id)) : showDoor(step.door || step.blue));
         side.appendChild(el);
       });
       side.appendChild(button("Effacer le chemin", () => { goal = null; $("#mixgoal").value = ""; draw(); }));
@@ -379,6 +394,17 @@
           button("Pas mélangée (normale)", () => { choosing = true; pick(d.r); }));
         chooser(side);
       }
+    }
+    // dans une salle de boss (ou sur sa porte) : le warp bleu
+    const room = roomDoor(S.pos || "") ? S.pos : sel && DOORS[sel] && roomDoor(DOORS[sel].f) ? DOORS[sel].f : null;
+    if (room) {
+      const blue = blueWarp(room);
+      side.appendChild(heading("Warp bleu"));
+      if (!blue) side.appendChild(line("Note d'abord par quelle porte tu entres dans cette salle."));
+      else if (!blue.to) side.appendChild(line("Note d'abord où mène la sortie du donjon."));
+      else side.append(line(`Mène à : ${arrival(blue.to)}`), button("Prendre le warp bleu", () => {
+        const from = here(); S.pos = DOORS[blue.to].f; S.at = blue.to; showDoor(blue.to, from);
+      }));
     }
     if (S.pos) {
       const near = reach(S.pos), here = doorIds.filter(id => near.has(DOORS[id].f));
@@ -432,8 +458,8 @@
     const from = here();
     goal = next; sel = null; choosing = false;
     path = route(goal.test);
-    const step = path?.find(s => s.door && onMap(s.door));
-    const at = step?.door || (path?.length === 0 && S.pos && locate(S.pos)) || (goal.at && locate(goal.at));
+    const step = path?.find(s => onMap(s.door || s.blue));
+    const at = (step && (step.door || step.blue)) || (path?.length === 0 && S.pos && locate(S.pos)) || (goal.at && locate(goal.at));
     if (at) S.view = onMap(at);
     if (S.view !== from.view) remember(from);
     keep(); draw();
