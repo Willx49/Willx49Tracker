@@ -40,11 +40,16 @@
   const isDungeon = id => !DOORS[id].a && !isInside(id);
 
   // ---------- noms ----------
+  // lieux affichés en français (ootr_mixpool_fr.js) ; en anglais, les noms du randomizer
+  const FR = localStorage.getItem("willxtracker.lang") !== "en";
+  const tn = name => (FR && window.MIXPOOL_FR?.[name]) || name;
+  // recherche sans tenir compte des accents ni des majuscules
+  const plain = text => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/g, "oe").toLowerCase();
   // porte : l'endroit où on est, puis où elle menait dans le jeu d'origine
-  const doorName = id => { const d = DOORS[id]; return `${d.a || d.f} → ${d.t}`; };
+  const doorName = id => { const d = DOORS[id]; return `${tn(d.a || d.f)} → ${tn(d.t)}`; };
   // arrivée par une porte : on se retrouve juste à côté d'elle
-  const arrival = id => { const d = DOORS[id]; return d.a ? `${d.a} (devant ${d.t})` : `Dans ${d.f}`; };
-  const shortArrival = id => { const d = DOORS[id]; return (d.a || d.f).replace(/^(KF|Kak|GC|ZD|ZR|LH|HF|LLR|DMT|DMC|GV|GF|SFM|LW|Market|Graveyard) (?=.{4})/, "").replace(/ (Lobby|Beginning|Boss Room|Entryway)$/, ""); };
+  const arrival = id => { const d = DOORS[id]; return d.a ? `${tn(d.a)} (devant ${tn(d.t)})` : `Dans ${tn(d.f)}`; };
+  const shortArrival = id => { const d = DOORS[id]; if (FR) return tn(d.a || d.f); return (d.a || d.f).replace(/^(KF|Kak|GC|ZD|ZR|LH|HF|LLR|DMT|DMC|GV|GF|SFM|LW|Market|Graveyard) (?=.{4})/, "").replace(/ (Lobby|Beginning|Boss Room|Entryway)$/, ""); };
   const colorOf = id => { const d = DOORS[id], r = DOORS[d.r]; return d.a && d.k !== "Overworld" ? COLORS.Overworld : COLORS[r.k] || COLORS[d.k]; };
 
   // ---------- liaisons ----------
@@ -178,8 +183,8 @@
       <span id="mixcount"></span>
       <button id="mixreset">Reset Mixpool</button> <button id="mixclose">✕ Fermer</button></div>
     <div id="mixtrip">
-      <label>De <input id="mixpos" list="mixplaces" placeholder="Où tu es (ex. : Kakariko Village)" autocomplete="off"></label>
-      <label>À <input id="mixgoal" list="mixplaces" placeholder="Où tu veux aller" autocomplete="off"></label><datalist id="mixplaces"></datalist></div>
+      <label>${FR ? "De" : "From"} <input id="mixpos" list="mixplaces" placeholder="Où tu es (ex. : Kakariko Village)" autocomplete="off"></label>
+      <label>${FR ? "À" : "To"} <input id="mixgoal" list="mixplaces" placeholder="Où tu veux aller" autocomplete="off"></label><datalist id="mixplaces"></datalist></div>
     <div id="mixplace"></div>
     <div id="mixtabs"></div>
     <div id="mixbody"><div id="mixmain"></div><div id="mixside"></div></div>`;
@@ -196,18 +201,27 @@
   const places = new Map();
   for (const id of doorIds) {
     const region = DOORS[id].f;
-    if (!places.has(region)) places.set(region, DOORS[id].a && DOORS[id].a !== region ? `${region} (${DOORS[id].a})` : region);
+    const area = DOORS[id].a, name = tn(region);
+    if (!places.has(region)) places.set(region, area && area !== region && tn(area) !== name ? `${name} (${tn(area)})` : name);
   }
   // nom affiché → région ; les noms de cartes sans région du même nom mènent à l'une de leurs portes
   const byName = new Map([...places].map(([region, name]) => [name, region]));
-  for (const area of [...ORDER, ...DUNGEONS]) if (!places.has(area)) byName.set(area, DOORS[doorIds.find(id => onMap(id) === area)].f);
+  const aliases = [];   // noms anglais des cartes, acceptés aussi dans la recherche
+  for (const area of [...ORDER, ...DUNGEONS]) if (!places.has(area)) {
+    const region = DOORS[doorIds.find(id => onMap(id) === area)].f;
+    if (!byName.has(tn(area))) byName.set(tn(area), region);
+    aliases.push([area, tn(area)]);
+  }
   for (const name of [...byName.keys()].sort((a, b) => a.localeCompare(b))) $("#mixplaces").appendChild(new Option(name, name));
-  const nameOf = region => places.get(region) || region;
+  const nameOf = region => places.get(region) || tn(region);
   function findPlace(text) {
-    const t = text.trim().toLowerCase(), all = [...byName];
+    const t = plain(text.trim()), all = [...byName];
     if (!t) return null;
-    return all.find(([n]) => n.toLowerCase() === t) || all.find(([n]) => n.toLowerCase().startsWith(t)) ||
-      all.find(([n]) => t.split(/\s+/).every(w => n.toLowerCase().includes(w))) || null;
+    const alias = aliases.find(([en]) => plain(en) === t);
+    if (alias) return [alias[1], byName.get(alias[1])];
+    // nom affiché d'abord, puis le nom anglais (la région)
+    return all.find(([n]) => plain(n) === t) || all.find(([, r]) => plain(r) === t) || all.find(([n]) => plain(n).startsWith(t)) ||
+      all.find(([n, r]) => t.split(/\s+/).every(w => plain(`${n} ${r}`).includes(w))) || null;
   }
 
   // départ, chant ou hibou choisi dans les menus : noté, on y va ; sinon on demande où l'on est sorti
@@ -333,8 +347,8 @@
       let group = "";
       const groupOf = id => view === "dungeon" ? DATA.zone[DOORS[id].f] || DOORS[id].f : DOORS[id].t;
       for (const id of doorsOf(view).sort((a, b) => groupOf(a).localeCompare(groupOf(b)))) {
-        if (view === "dungeon" && groupOf(id) !== group) grid.appendChild(heading((group = groupOf(id))));
-        grid.appendChild(row(id, view === "inside" ? `${DOORS[id].f} (sortie)` : doorName(id)));
+        if (view === "dungeon" && groupOf(id) !== group) grid.appendChild(heading(tn((group = groupOf(id)))));
+        grid.appendChild(row(id, view === "inside" ? `${tn(DOORS[id].f)} (sortie)` : doorName(id)));
       }
     }
     main.appendChild(grid);
@@ -345,8 +359,9 @@
     const input = Object.assign(document.createElement("input"), { placeholder: "Où es-tu sorti ? (tape un nom)" });
     const list = document.createElement("div");
     const fill = () => {
-      const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
-      const hits = doorIds.filter(id => id !== sel && words.every(w => `${arrival(id)} ${doorName(id)}`.toLowerCase().includes(w)))
+      const words = plain(input.value).split(/\s+/).filter(Boolean);
+      const found = id => plain(`${arrival(id)} ${doorName(id)} ${DOORS[id].f} ${DOORS[id].t} ${DOORS[id].a || ""}`);
+      const hits = doorIds.filter(id => id !== sel && words.every(w => found(id).includes(w)))
         .sort((a, b) => !!S.links[a] - !!S.links[b] || arrival(a).localeCompare(arrival(b)));
       list.replaceChildren(...hits.slice(0, words.length ? 40 : 0).map(id => {
         const el = document.createElement("div");
@@ -368,7 +383,7 @@
   const line = text => Object.assign(document.createElement("div"), { textContent: text });
 
   function noteBox(side, region) {
-    side.appendChild(heading(`Notes : ${region}`));
+    side.appendChild(heading(`Notes : ${tn(region)}`));
     const area = document.createElement("textarea");
     area.rows = 2;
     area.placeholder = "Ce que tu as trouvé ici…";
@@ -407,7 +422,7 @@
       } else chooser(side);
     } else if (sel && isRoom(sel)) {
       const d = DOORS[sel], to = S.links[sel];
-      side.appendChild(heading(d.f));
+      side.appendChild(heading(tn(d.f)));
       if (to) side.appendChild(line(`Entrée par : ${doorName(to)}`));
       side.appendChild(button("Chemin jusqu'ici", () => { $("#mixgoal").value = nameOf(d.f); goTo(d.f, nameOf(d.f)); }));
       if (to) side.appendChild(button("Effacer", () => { unlink(sel); keep(); draw(); }));
@@ -458,7 +473,7 @@
     // les régions dans une liste (comme la carte des checks), les autres vues en boutons
     const list = (title, names) => {
       const el = document.createElement("select");
-      el.append(new Option(title, ""), ...names.map(id => new Option(`${id} ${count(id)}`, id)));
+      el.append(new Option(title, ""), ...names.map(id => new Option(`${tn(id)} ${count(id)}`, id)));
       el.value = names.includes(S.view) ? S.view : "";
       el.className = el.value ? "active" : "";
       el.addEventListener("change", () => { if (el.value) show(el.value); });
@@ -466,7 +481,7 @@
     };
     const areas = list("Régions…", ORDER), dungeons = list("Donjons…", DUNGEONS);
     const last = history[history.length - 1];
-    const undo = button(last ? `◀ Retour à ${VIEWS[last.view] || last.view}` : "◀ Retour", back);
+    const undo = button(last ? `◀ Retour à ${VIEWS[last.view] || tn(last.view)}` : "◀ Retour", back);
     undo.id = "mixback";
     undo.disabled = !last;
     $("#mixtabs").replaceChildren(undo, areas, dungeons, ...Object.keys(VIEWS).map(view => {
