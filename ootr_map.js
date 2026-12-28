@@ -336,6 +336,7 @@
   // 100 % = carte entière visible ; au-delà, elle dépasse et on la fait défiler
   function sizeMap(h) {
     const w = section.clientWidth - 12, m = current();
+    window.OOTR_MIX_SIZE?.(w, h, prefs.scale);   // carte Mixpool : même place et même taille
     const size = Math.max(200, Math.floor(Math.min(w, h * m.w / m.h) * prefs.scale / 100));
     sizeBtns[1].disabled = prefs.locked || prefs.scale >= 400;
     world.style.width = `${size}px`;

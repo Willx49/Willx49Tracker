@@ -80,20 +80,21 @@
   // ---------- page ----------
   const style = document.createElement("style");
   style.textContent = `
-    #mixpool { position: fixed; inset: 0; z-index: 900; display: none; flex-direction: column; background: #101014; color: #eee; font: 13px "Segoe UI", sans-serif; }
-    #mixpool.open { display: flex; }
+    #mixpool { display: none; color: #eee; font: 13px "Segoe UI", sans-serif; }
+    #mapview.mix > :not(#mixpool) { display: none !important; }
+    #mapview.mix > #mixpool { display: block; }
     #mixpool button, #mixpool select, #mixpool input, #mixpool textarea { background: #2a2a30; color: #eee; border: 1px solid #555; border-radius: 4px; font: inherit; padding: 3px 7px; }
     #mixpool button { cursor: pointer; } #mixpool button.active { background: #2f6f4a; border-color: #6c9; }
-    #mixhead, #mixtabs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px 0; }
+    #mixhead, #mixtabs, #mixplace { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
     #mixhead b.title { font-size: 16px; margin-right: 6px; }
-    #mixbody { flex: 1; min-height: 0; display: flex; gap: 8px; padding: 8px; }
-    #mixmain { flex: 1 1 0; min-width: 0; overflow: auto; }
+    #mixbody { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+    #mixmain { flex: 1 1 320px; min-width: 0; overflow: auto; }
     #mixmap { position: relative; margin: 0 auto; container-type: inline-size; }
     #mixmap img { display: block; width: 100%; border-radius: 6px; }
-    #mixside { width: 330px; flex: none; overflow: auto; background: #17171c; border: 1px solid #444; border-radius: 6px; padding: 8px; }
+    #mixside { flex: 1 1 260px; min-width: 0; max-height: calc(100vh - 20px); overflow: auto; background: #17171c; border: 1px solid #444; border-radius: 6px; padding: 8px; }
     #mixside h4 { margin: 10px 0 4px; font-size: 13px; color: #ffd778; } #mixside h4:first-child { margin-top: 0; }
     #mixside input, #mixside textarea { width: 100%; box-sizing: border-box; }
-    .mixsq { position: absolute; transform: translate(-50%, -50%); width: 18px; height: 18px; box-sizing: border-box; padding: 0 !important;
+    .mixsq { position: absolute; transform: translate(-50%, -50%); min-width: 0 !important; width: 18px; height: 18px; box-sizing: border-box; padding: 0 !important;
       border: 2px solid #000 !important; border-radius: 4px !important; font: bold 11px/13px "Segoe UI", sans-serif !important; }
     #mixpool .mixsq { background: #eee; color: #000; }
     #mixpool .mixsq.sel { outline: 3px solid #fff; z-index: 3; }
@@ -105,9 +106,8 @@
     .mixrow:hover { background: #ffffff18; } .mixrow.sel { background: #2f6f4a; }
     .mixrow i { flex: none; width: 11px; height: 11px; border-radius: 3px; border: 1px solid #000; background: #eee; }
     .mixrow small { margin-left: auto; text-align: right; color: #aaa; }
-    .mixgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 2px 14px; }
-    .mixgrid h4 { grid-column: 1 / -1; margin: 8px 0 2px; color: #ffd778; }
-    @media (max-width: 800px) { #mixbody { flex-direction: column; } #mixside { width: auto; max-height: 45%; } }`;
+    .mixgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 2px 14px; }
+    .mixgrid h4 { grid-column: 1 / -1; margin: 8px 0 2px; color: #ffd778; }`;
   document.head.appendChild(style);
 
   const root = document.createElement("div");
@@ -119,9 +119,11 @@
       <label><input type="checkbox" id="mixnames"> Noms</label>
       <span id="mixcount"></span>
       <button id="mixreset">Reset Mixpool</button> <button id="mixclose">✕ Fermer</button></div>
+    <div id="mixplace"></div>
     <div id="mixtabs"></div>
     <div id="mixbody"><div id="mixmain"></div><div id="mixside"></div></div>`;
-  document.body.appendChild(root);
+  const view = document.getElementById("mapview"), section = document.getElementById("map");
+  view.appendChild(root);
   const $ = s => root.querySelector(s);
   root.addEventListener("click", e => e.stopPropagation());
   root.addEventListener("wheel", e => e.stopPropagation());
@@ -186,14 +188,28 @@
   }
   const heading = text => Object.assign(document.createElement("h4"), { textContent: text });
 
+  // même taille que la carte des checks : w, h = place disponible, scale = « Carte − % + »
+  let room = null;
+  function sizeMix() {
+    const box = root.querySelector("#mixmap");
+    if (!box || !room || !isOpen()) return;
+    const [w, h, scale] = room, m = MAPS[S.view], wide = w >= 700;
+    const free = h - $("#mixhead").offsetHeight - $("#mixplace").offsetHeight - $("#mixtabs").offsetHeight;
+    const size = Math.floor(Math.min(wide ? w - 300 : w, Math.max(240, free) * m.w / m.h) * scale / 100);
+    box.style.width = `${Math.max(200, size)}px`;
+    // carte agrandie au point de ne plus tenir à côté : le panneau passe dessous
+    $("#mixmain").style.flex = wide ? `0 1 ${Math.min(Math.max(200, size), w)}px` : "1 1 100%";
+  }
+  window.OOTR_MIX_SIZE = (w, h, scale) => { room = [w, h, scale]; sizeMix(); };
+
   function drawMain() {
     const main = $("#mixmain"), view = S.view;
+    main.style.flex = "";
     main.replaceChildren();
     if (MAPS[view]) {
       const m = MAPS[view], box = document.createElement("div");
       box.id = "mixmap";
       box.style.aspectRatio = `${m.w} / ${m.h}`;
-      box.style.maxWidth = `calc((100vh - 130px) * ${m.w / m.h})`;
       box.innerHTML = `<img alt="" src="items/ootr/map/${m.f}.jpg">`;
       doorsOf(view).forEach(id => box.appendChild(square(id)));
       main.appendChild(box);
@@ -301,10 +317,18 @@
   }
 
   function draw() {
-    const tabs = $("#mixtabs");
-    tabs.replaceChildren(...[...ORDER, ...Object.keys(VIEWS)].map(view => {
+    const count = view => {
       const list = view === "one" ? ONES.map(o => !!S.ones[o.id]) : doorsOf(view).map(id => !!S.links[id]);
-      const b = button(`${VIEWS[view] || view} ${list.filter(Boolean).length}/${list.length}`, () => show(view));
+      return `${list.filter(Boolean).length}/${list.length}`;
+    };
+    // les régions dans une liste (comme la carte des checks), les autres vues en boutons
+    const areas = document.createElement("select");
+    areas.append(new Option("Régions…", ""), ...ORDER.map(id => new Option(`${id} ${count(id)}`, id)));
+    areas.value = MAPS[S.view] ? S.view : "";
+    areas.className = MAPS[S.view] ? "active" : "";
+    areas.addEventListener("change", () => { if (areas.value) show(areas.value); });
+    $("#mixtabs").replaceChildren(areas, ...Object.keys(VIEWS).map(view => {
+      const b = button(`${VIEWS[view]} ${count(view)}`, () => show(view));
       if (S.view === view) b.className = "active";
       return b;
     }));
@@ -315,6 +339,7 @@
     drawMain();
     $("#mixmain").scrollTop = scroll;
     drawSide();
+    sizeMix();
   }
 
   function go(goal, name) { goalName = name; path = route(goal); sel = null; choosing = false; draw(); }
@@ -336,9 +361,33 @@
     if (!await (typeof askConfirm === "function" ? askConfirm(text) : confirm(text))) return;
     S.links = {}; S.ones = {}; S.notes = {}; S.pos = ""; sel = null; path = null; goalName = ""; keep(); draw();
   });
-  const close = () => root.classList.remove("open");
-  $("#mixclose").addEventListener("click", close);
-  const openBtn = document.getElementById("togglemix");
-  openBtn?.addEventListener("click", e => { e.stopPropagation(); root.classList.add("open"); draw(); });
-  window.OOTR_MIX = { draw, route, link, state: S, open: () => openBtn.click() };
+  // ---------- ouvrir / fermer : Mixpool prend la place de la carte, avec ses réglages de placement ----------
+  const openBtn = document.getElementById("togglemix"), mapBtn = document.getElementById("togglemap");
+  const mapShown = () => localStorage.getItem("willxtracker.ootr.showmap") !== "0";
+  // « Carte − % + », « Place » et le verrou de la carte sont déplacés ici, puis remis à leur place
+  const bar = view.querySelector("#mapbar");
+  const controls = [view.querySelector("[data-size]").parentElement, view.querySelector('[data-pref="dock"]').parentElement, view.querySelector("#maplock")];
+  const after = bar.querySelector("#optbtn");
+  function setOpen(on) {
+    S.open = on; keep();
+    view.classList.toggle("mix", on);
+    openBtn.classList.toggle("active", on);
+    mapBtn.classList.toggle("active", !on && mapShown());
+    if (on) $("#mixplace").append(...controls); else after.after(...controls);
+    section.style.display = on || mapShown() ? "" : "none";
+    if (on) draw();
+    updateLayout();
+    if (on) updateLayout();   // la hauteur des boutons est connue : la carte prend la bonne taille
+  }
+  function isOpen() { return view.classList.contains("mix"); }
+  $("#mixclose").addEventListener("click", () => setOpen(false));
+  openBtn.addEventListener("click", e => { e.stopPropagation(); setOpen(!isOpen()); });
+  // « Carte » pendant que Mixpool est affiché : retour à la carte des checks
+  mapBtn.addEventListener("click", e => {
+    if (!isOpen()) return;
+    if (mapShown()) e.stopImmediatePropagation();
+    setOpen(false);
+  }, true);
+  window.OOTR_MIX = { draw, route, link, state: S, open: () => setOpen(true), close: () => setOpen(false) };
+  if (S.open) setOpen(true);
 })();
