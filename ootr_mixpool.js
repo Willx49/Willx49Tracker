@@ -77,6 +77,38 @@
     return null;
   }
 
+  // ---------- sur quelle carte se trouve un endroit ----------
+  // Une porte dessinée sur une carte, à côté de `region` ; sinon (intérieur, donjon) la porte par laquelle on en sort :
+  // d'après les entrées notées d'abord, d'après le jeu d'origine en dernier recours.
+  function locate(region) {
+    for (const vanilla of [false, true]) {
+      const seen = new Set(), queue = [region];
+      while (queue.length) {
+        const here = queue.shift();
+        if (seen.has(here)) continue;
+        seen.add(here);
+        const near = reach(here), around = doorIds.filter(id => near.has(DOORS[id].f));
+        const drawn = around.find(id => DOORS[id].a && DOORS[id].f === here) || around.find(id => DOORS[id].a);
+        if (drawn) return drawn;
+        for (const id of around) {
+          const other = S.links[id] || (vanilla ? DOORS[id].r : null);
+          if (!other) continue;
+          if (DOORS[other].a) return other;
+          queue.push(DOORS[other].f);
+        }
+      }
+    }
+    return null;
+  }
+  // la carte à montrer pour une porte : la sienne, sinon celle de l'endroit où elle se trouve
+  function viewOf(id) {
+    if (DOORS[id].a) return DOORS[id].a;
+    const other = S.links[id];
+    if (other && DOORS[other].a) return DOORS[other].a;
+    const at = locate(DOORS[id].f);
+    return at ? DOORS[at].a : isInside(id) ? "inside" : "dungeon";
+  }
+
   // ---------- page ----------
   const style = document.createElement("style");
   style.textContent = `
@@ -99,6 +131,11 @@
     #mixpool .mixsq { background: #eee; color: #000; }
     #mixpool .mixsq.sel { outline: 3px solid #fff; z-index: 3; }
     #mixpool .mixsq.way { outline: 3px solid #ffd21c; box-shadow: 0 0 8px 3px #ffd21c; z-index: 2; }
+    #mixpool .mixsq.goal { outline: 3px solid #ff4d4d; box-shadow: 0 0 8px 3px #ff4d4d; z-index: 2; }
+    #mixpool .mixsq.here { outline: 3px solid #35d6ff; box-shadow: 0 0 10px 4px #35d6ff; z-index: 3; }
+    #mixtrip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
+    #mixtrip label { display: flex; flex: 1 1 200px; align-items: center; gap: 6px; font-weight: bold; }
+    #mixtrip input { flex: 1; min-width: 0; }
     .mixsq.noted::after { content: "★"; position: absolute; top: -11px; right: -9px; color: #ffd21c; font-size: 13px; text-shadow: 0 0 2px #000; }
     .mixsq span { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); white-space: nowrap; font: bold 11px/13px "Segoe UI", sans-serif;
       color: #fff; background: #000c; border-radius: 3px; padding: 0 3px; pointer-events: none; }
@@ -113,12 +150,13 @@
   const root = document.createElement("div");
   root.id = "mixpool";
   root.innerHTML = `<div id="mixhead"><b class="title">Mixpool</b>
-      <label>Je suis <select id="mixpos"></select></label>
-      <label>Aller à <input id="mixgoal" list="mixplaces" placeholder="Chercher un endroit…" autocomplete="off"></label><datalist id="mixplaces"></datalist>
       <button id="mixnear" title="Chemin vers la porte pas encore visitée la plus proche">Porte inconnue la plus proche</button>
       <label><input type="checkbox" id="mixnames"> Noms</label>
       <span id="mixcount"></span>
       <button id="mixreset">Reset Mixpool</button> <button id="mixclose">✕ Fermer</button></div>
+    <div id="mixtrip">
+      <label>De <input id="mixpos" list="mixplaces" placeholder="Où tu es (ex. : Kakariko Village)" autocomplete="off"></label>
+      <label>À <input id="mixgoal" list="mixplaces" placeholder="Où tu veux aller" autocomplete="off"></label><datalist id="mixplaces"></datalist></div>
     <div id="mixplace"></div>
     <div id="mixtabs"></div>
     <div id="mixbody"><div id="mixmain"></div><div id="mixside"></div></div>`;
@@ -128,7 +166,8 @@
   root.addEventListener("click", e => e.stopPropagation());
   root.addEventListener("wheel", e => e.stopPropagation());
 
-  let sel = null, choosing = false, path = null, goalName = "";
+  // goal = { name, test(region), at (endroit visé, ou null) } ; le chemin est recalculé à chaque affichage
+  let sel = null, choosing = false, path = null, goal = null;
 
   // endroits : chaque côté de porte est un endroit où l'on peut arriver
   const places = new Map();
@@ -136,38 +175,47 @@
     const region = DOORS[id].f;
     if (!places.has(region)) places.set(region, DOORS[id].a && DOORS[id].a !== region ? `${region} (${DOORS[id].a})` : region);
   }
-  for (const [region, name] of [...places].sort((a, b) => a[1].localeCompare(b[1]))) {
-    $("#mixplaces").appendChild(new Option(name, name));
-    $("#mixpos").appendChild(new Option(name, region));
+  // nom affiché → région ; les noms de cartes sans région du même nom mènent à l'une de leurs portes
+  const byName = new Map([...places].map(([region, name]) => [name, region]));
+  for (const area of ORDER) if (!places.has(area)) byName.set(area, DOORS[doorIds.find(id => DOORS[id].a === area)].f);
+  for (const name of [...byName.keys()].sort((a, b) => a.localeCompare(b))) $("#mixplaces").appendChild(new Option(name, name));
+  const nameOf = region => places.get(region) || region;
+  function findPlace(text) {
+    const t = text.trim().toLowerCase(), all = [...byName];
+    if (!t) return null;
+    return all.find(([n]) => n.toLowerCase() === t) || all.find(([n]) => n.toLowerCase().startsWith(t)) ||
+      all.find(([n]) => t.split(/\s+/).every(w => n.toLowerCase().includes(w))) || null;
   }
-  $("#mixpos").prepend(new Option("— je ne sais pas —", ""));
 
   const doorsOf = view => doorIds.filter(id => view === "inside" ? isInside(id) : view === "dungeon" ? isDungeon(id) : DOORS[id].a === view);
   const onWay = id => !!path && path.some(s => s.door === id);
   function select(id) { sel = id; choosing = false; draw(); }
   function show(view) { S.view = view; keep(); draw(); }
-  function showDoor(id) { const d = DOORS[id]; S.view = d.a || (isInside(id) ? "inside" : "dungeon"); keep(); select(id); }
+  function showDoor(id) { S.view = viewOf(id); keep(); select(id); }
   function pick(id) {
     if (choosing && sel && id !== sel) {
       if (ONES.some(o => o.id === sel)) { S.ones[sel] = id; keep(); }
       else link(sel, id);
-      S.pos = DOORS[id].f; choosing = false; path = null;   // on vient de passer la porte : on est de l'autre côté
+      S.pos = DOORS[id].f; S.at = id; choosing = false;   // on vient de passer la porte : on est de l'autre côté
       return showDoor(id);
     }
     select(id);
   }
 
+  // portes à marquer : celle à côté de laquelle on est, et celle de la destination
+  let hereDoor = null, goalDoor = null;
   function square(id) {
     const d = DOORS[id], to = S.links[id], m = MAPS[d.a], el = document.createElement("button");
     el.type = "button";
-    el.className = "mixsq" + (sel === id ? " sel" : "") + (onWay(id) ? " way" : "") + (to && note(DOORS[to].f) ? " noted" : "");
+    el.className = "mixsq" + (sel === id ? " sel" : "") + (onWay(id) ? " way" : "") + (to && note(DOORS[to].f) ? " noted" : "") +
+      (id === goalDoor ? " goal" : "") + (id === hereDoor ? " here" : "");
     el.style.left = `${d.x / m.w * 100}%`; el.style.top = `${d.y / m.h * 100}%`;
     el.textContent = to ? "" : "?";
     if (to) el.style.background = colorOf(to);
-    el.title = `${doorName(id)}\n${to ? "Mène à : " + arrival(to) : "Pas encore visitée"}`;
+    el.title = `${doorName(id)}\n${to ? "Mène à : " + arrival(to) : "Pas encore visitée"}` + (id === hereDoor ? "\nTu es ici" : "");
     if (to && S.names) { const t = document.createElement("span"); t.textContent = shortArrival(to); el.appendChild(t); }
     el.addEventListener("click", () => pick(id));
-    el.addEventListener("contextmenu", e => { e.preventDefault(); unlink(id); keep(); path = null; select(id); });
+    el.addEventListener("contextmenu", e => { e.preventDefault(); unlink(id); keep(); select(id); });
     return el;
   }
   function row(id, label = doorName(id), run = pick) {
@@ -271,9 +319,9 @@
   function drawSide() {
     const side = $("#mixside");
     side.replaceChildren();
-    if (goalName) {
-      side.appendChild(heading(`Chemin vers ${goalName}`));
-      if (!path) side.appendChild(line("Aucun chemin avec les entrées notées."));
+    if (goal) {
+      side.appendChild(heading(`Chemin vers ${goal.name}`));
+      if (!path) side.appendChild(line(S.pos ? "Aucun chemin avec les entrées notées." : "Choisis d'abord ton départ (De)."));
       else if (!path.length) side.appendChild(line("Tu peux y aller à pied, sans passer de porte."));
       else path.forEach((step, i) => {
         const el = document.createElement("div");
@@ -283,26 +331,27 @@
         el.addEventListener("click", () => step.door ? showDoor(step.door) : (S.view = "one", select(step.one.id)));
         side.appendChild(el);
       });
-      side.appendChild(button("Effacer le chemin", () => { path = null; goalName = ""; $("#mixgoal").value = ""; draw(); }));
+      side.appendChild(button("Effacer le chemin", () => { goal = null; $("#mixgoal").value = ""; draw(); }));
     }
     const one = ONES.find(o => o.id === sel);
     if (one) {
       side.appendChild(heading(ONE_NAMES[one.n] || one.n));
       const to = S.ones[one.id];
       if (to) {
-        side.append(line(`Mène à : ${arrival(to)}`), button("J'y suis", () => { S.pos = DOORS[to].f; path = null; showDoor(to); }),
-          button("Effacer", () => { delete S.ones[one.id]; keep(); path = null; draw(); }));
+        side.append(line(`Mène à : ${arrival(to)}`), button("J'y suis", () => { S.pos = DOORS[to].f; S.at = to; showDoor(to); }),
+          button("Effacer", () => { delete S.ones[one.id]; keep(); draw(); }));
         noteBox(side, DOORS[to].f);
       } else chooser(side);
     } else if (sel) {
       const d = DOORS[sel], to = S.links[sel];
       side.appendChild(heading(`Porte : ${doorName(sel)}`));
+      const bring = button("Chemin jusqu'ici", () => { $("#mixgoal").value = nameOf(d.f); goTo(d.f, nameOf(d.f)); });
       if (to) {
-        side.append(line(`Mène à : ${arrival(to)}`), button("J'y vais", () => { S.pos = DOORS[to].f; path = null; showDoor(to); }),
-          button("Je suis ici", () => { S.pos = d.f; path = null; draw(); }), button("Effacer", () => { unlink(sel); keep(); path = null; draw(); }));
+        side.append(line(`Mène à : ${arrival(to)}`), button("J'y vais", () => { S.pos = DOORS[to].f; S.at = to; showDoor(to); }),
+          button("Je suis ici", () => { S.pos = d.f; S.at = sel; keep(); draw(); }), bring, button("Effacer", () => { unlink(sel); keep(); draw(); }));
         noteBox(side, DOORS[to].f);
       } else {
-        side.append(button("Je suis ici", () => { S.pos = d.f; path = null; draw(); }),
+        side.append(button("Je suis ici", () => { S.pos = d.f; S.at = sel; keep(); draw(); }), bring,
           button("Pas mélangée (normale)", () => { choosing = true; pick(d.r); }));
         chooser(side);
       }
@@ -313,10 +362,14 @@
       here.sort((a, b) => !S.links[a] - !S.links[b]).forEach(id => {
         side.appendChild(row(id, doorName(id), showDoor));
       });
-    } else if (!sel && !goalName) side.appendChild(line("Clique une porte « ? » quand tu la prends, puis indique où tu es sorti."));
+    } else if (!sel && !goal) side.appendChild(line("Clique une porte « ? » quand tu la prends, puis indique où tu es sorti."));
   }
 
   function draw() {
+    path = goal ? route(goal.test) : null;
+    // on ne marque une porte que si on sait laquelle : une région au complet n'en désigne aucune
+    hereDoor = S.at && DOORS[S.at]?.f === S.pos ? (DOORS[S.at].a ? S.at : locate(S.pos)) : S.pos && !MAPS[S.pos] ? locate(S.pos) : null;
+    goalDoor = goal?.at && !MAPS[goal.at] ? locate(goal.at) : null;
     const count = view => {
       const list = view === "one" ? ONES.map(o => !!S.ones[o.id]) : doorsOf(view).map(id => !!S.links[id]);
       return `${list.filter(Boolean).length}/${list.length}`;
@@ -332,7 +385,7 @@
       if (S.view === view) b.className = "active";
       return b;
     }));
-    $("#mixpos").value = S.pos;
+    if (document.activeElement !== $("#mixpos")) $("#mixpos").value = S.pos ? nameOf(S.pos) : "";
     $("#mixnames").checked = S.names;
     $("#mixcount").textContent = `${Object.keys(S.links).length / 2} / ${doorIds.length / 2} passages notés`;
     const scroll = $("#mixmain").scrollTop;
@@ -342,24 +395,44 @@
     sizeMix();
   }
 
-  function go(goal, name) { goalName = name; path = route(goal); sel = null; choosing = false; draw(); }
+  // la carte suit : la prochaine porte à prendre, sinon la destination
+  function go(next) {
+    goal = next; sel = null; choosing = false;
+    path = route(goal.test);
+    const step = path?.find(s => s.door && DOORS[s.door].a);
+    const at = step?.door || (path?.length === 0 && S.pos && locate(S.pos)) || (goal.at && locate(goal.at));
+    if (at) S.view = DOORS[at].a;
+    keep(); draw();
+  }
+  const goTo = (region, name) => go({ name, at: region, test: r => r === region });
   $("#mixgoal").addEventListener("change", e => {
-    const text = e.target.value.trim().toLowerCase();
-    if (!text) { path = null; goalName = ""; return draw(); }
-    const hit = [...places].find(([, n]) => n.toLowerCase() === text) || [...places].find(([, n]) => n.toLowerCase().includes(text));
-    if (hit) go(region => region === hit[0], hit[1]);
+    if (!e.target.value.trim()) { goal = null; return draw(); }
+    const hit = findPlace(e.target.value);
+    if (hit) { e.target.value = hit[0]; goTo(hit[1], hit[0]); }
   });
-  $("#mixgoal").addEventListener("keydown", e => e.stopPropagation());
-  $("#mixnear").addEventListener("click", () => {
-    const unknown = new Set(doorIds.filter(id => !S.links[id]).map(id => DOORS[id].f));
-    go(region => unknown.has(region), "la porte inconnue la plus proche");
+  $("#mixpos").addEventListener("change", e => {
+    const hit = findPlace(e.target.value);
+    if (!hit && e.target.value.trim()) return;
+    S.pos = hit ? hit[1] : ""; S.at = "";
+    if (hit) e.target.value = hit[0];
+    sel = null; choosing = false;
+    const at = S.pos && locate(S.pos);
+    if (at) S.view = DOORS[at].a;
+    keep();
+    if (goal) go(goal); else draw();
   });
-  $("#mixpos").addEventListener("change", e => { S.pos = e.target.value; keep(); path = null; goalName = ""; draw(); });
+  // un clic dans un champ le sélectionne au complet : on retape directement, la liste s'ouvre en entier
+  for (const field of [$("#mixpos"), $("#mixgoal")]) {
+    field.addEventListener("keydown", e => e.stopPropagation());
+    field.addEventListener("focus", () => field.select());
+  }
+  $("#mixnear").addEventListener("click", () => { $("#mixgoal").value = ""; go({ name: "la porte inconnue la plus proche", at: null,
+    test: region => doorIds.some(id => DOORS[id].f === region && !S.links[id]) }); });
   $("#mixnames").addEventListener("change", e => { S.names = e.target.checked; keep(); draw(); });
   $("#mixreset").addEventListener("click", async () => {
     const text = "Effacer toutes les entrées et les notes Mixpool ? Le reste du tracker est gardé.";
     if (!await (typeof askConfirm === "function" ? askConfirm(text) : confirm(text))) return;
-    S.links = {}; S.ones = {}; S.notes = {}; S.pos = ""; sel = null; path = null; goalName = ""; keep(); draw();
+    S.links = {}; S.ones = {}; S.notes = {}; S.pos = ""; sel = null; goal = null; $("#mixgoal").value = ""; keep(); draw();
   });
   // ---------- ouvrir / fermer : Mixpool prend la place de la carte, avec ses réglages de placement ----------
   const openBtn = document.getElementById("togglemix"), mapBtn = document.getElementById("togglemap");

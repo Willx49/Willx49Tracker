@@ -1,5 +1,12 @@
 // WillxTracker : traductions français -> anglais (utilisé par i18n.js).
 window.WT_EN = {
+"De": "From",
+"À": "To",
+"Où tu es (ex. : Kakariko Village)": "Where you are (e.g. Kakariko Village)",
+"Où tu veux aller": "Where you want to go",
+"Tu es ici": "You are here",
+"Chemin jusqu'ici": "Route to here",
+"Choisis d'abord ton départ (De).": "Pick your starting point first (From).",
 "Carte des entrées pour le tournoi Mixpool": "Entrance map for the Mixpool tournament",
 "Je suis": "I am",
 "Aller à": "Go to",
