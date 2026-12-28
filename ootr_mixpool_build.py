@@ -152,6 +152,40 @@ lost = [k for k, d in doors.items() if "a" in d and "x" not in d]
 if unused or lost:
     sys.exit(f"positions inutilisées : {unused}\nportes sans position : {lost}")
 
+# ---------- cartes des donjons : l'entrée, la porte du boss et la salle du boss ----------
+# (carte, zone, région de l'entrée, pixel de l'entrée, boss, pixel de la porte du boss, pixel de la salle du boss)
+DUNGEONS = [
+    ("Deku Tree", "Deku Tree", "Deku Tree Lobby", (330, 660), "Queen Gohma", (1283, 458), (1187, 285)),
+    ("Dodongo's Cavern", "Dodongos Cavern", "Dodongos Cavern Beginning", (319, 800), "King Dodongo", (1055, 710), (982, 615)),
+    ("Jabu Jabu's Belly", "Jabu Jabus Belly", "Jabu Jabus Belly Beginning", (298, 945), "Barinade", (501, 601), (501, 490)),
+    ("Forest Temple", "Forest Temple", "Forest Temple Lobby", (345, 775), "Phantom Ganon", (645, 418), (645, 375)),
+    ("Fire Temple", "Fire Temple", "Fire Temple Lower", (518, 740), "Volvagia", (327, 587), (195, 620)),
+    ("Water Temple", "Water Temple", "Water Temple Lobby", (458, 660), "Morpha", (458, 282), (458, 238)),
+    ("Spirit Temple", "Spirit Temple", "Spirit Temple Lobby", (270, 665), "Twinrova", (871, 55), (1142, 190)),
+    ("Shadow Temple", "Shadow Temple", "Shadow Temple Entryway", (957, 225), "Bongo Bongo", (337, 500), (485, 610)),
+    ("Bottom of the Well", "Bottom of the Well", "Bottom of the Well", (585, 765), None, None, None),
+    ("Ice Cavern", "Ice Cavern", "Ice Cavern Beginning", (480, 1165), None, None, None),
+    ("Gerudo Training Ground", "Gerudo Training Ground", "Gerudo Training Ground Lobby", (490, 940), None, None, None),
+    ("Ganon's Castle", "Ganons Castle", "Ganons Castle Lobby", (543, 860), None, None, None),
+]
+
+
+def on_dungeon(door_id, name, spot):
+    doors[door_id].update(m=name, x=spot[0], y=spot[1])
+
+
+for name, area, lobby, entry, boss, boss_door, boss_room in DUNGEONS:
+    exit_id, = [i for i, d in doors.items() if d["f"] == lobby and d["k"].startswith("Dungeon") and "a" not in d]
+    on_dungeon(exit_id, name, entry)
+    if boss:
+        door, room = f"{area} Boss Door", f"{boss} Boss Room"
+        zone[door] = zone[room] = area
+        on_dungeon(f"{door}>{room}", name, boss_door)
+        on_dungeon(f"{room}>{door}", name, boss_room)
+zone["Ganons Castle Tower"] = "Ganons Castle"
+on_dungeon("Ganons Castle Lobby>Ganons Castle Tower", "Ganon's Castle", (542, 520))
+on_dungeon("Ganons Castle Tower>Ganons Castle Lobby", "Ganon's Castle", (1192, 850))
+
 # liaisons à pied : tout ce qui n'est pas mélangé
 shuffled = {w for _, a, b in pairs for w in (a, b)} | {w for _, w in ones}
 walk = {}

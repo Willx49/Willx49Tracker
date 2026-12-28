@@ -9,8 +9,11 @@
   try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY)) }; } catch {}
   const keep = () => localStorage.setItem(KEY, JSON.stringify(S));
   const MAPS = Object.fromEntries(OOTDATA.maps.map(m => [m.id, m]));
-  const AREAS = [...new Set(Object.values(DOORS).map(d => d.a).filter(Boolean))];
-  const ORDER = OOTDATA.maps.map(m => m.id).filter(id => AREAS.includes(id));
+  // la carte où une porte est dessinée : une région (`a`) ou un donjon (`m`)
+  const onMap = id => DOORS[id].a || DOORS[id].m;
+  const inOrder = names => OOTDATA.maps.map(m => m.id).filter(id => names.includes(id));
+  const ORDER = inOrder(Object.values(DOORS).map(d => d.a));
+  const DUNGEONS = inOrder(Object.values(DOORS).map(d => d.m));
   const VIEWS = { inside: "Intérieurs et grottos", dungeon: "Donjons et boss", one: "Chants, hiboux et départs" };
   const COLORS = { Interior: "#3f7fe0", SpecialInterior: "#3f7fe0", Grotto: "#a0662a", Grave: "#a0662a", Dungeon: "#8a3fc8",
     DungeonSpecial: "#8a3fc8", Tower: "#8a3fc8", Boss: "#d02f2f", Overworld: "#2f9e44" };
@@ -88,12 +91,12 @@
         if (seen.has(here)) continue;
         seen.add(here);
         const near = reach(here), around = doorIds.filter(id => near.has(DOORS[id].f));
-        const drawn = around.find(id => DOORS[id].a && DOORS[id].f === here) || around.find(id => DOORS[id].a);
+        const drawn = around.find(id => onMap(id) && DOORS[id].f === here) || around.find(onMap);
         if (drawn) return drawn;
         for (const id of around) {
           const other = S.links[id] || (vanilla ? DOORS[id].r : null);
           if (!other) continue;
-          if (DOORS[other].a) return other;
+          if (onMap(other)) return other;
           queue.push(DOORS[other].f);
         }
       }
@@ -102,11 +105,11 @@
   }
   // la carte à montrer pour une porte : la sienne, sinon celle de l'endroit où elle se trouve
   function viewOf(id) {
-    if (DOORS[id].a) return DOORS[id].a;
+    if (onMap(id)) return onMap(id);
     const other = S.links[id];
-    if (other && DOORS[other].a) return DOORS[other].a;
+    if (other && onMap(other)) return onMap(other);
     const at = locate(DOORS[id].f);
-    return at ? DOORS[at].a : isInside(id) ? "inside" : "dungeon";
+    return at ? onMap(at) : isInside(id) ? "inside" : "dungeon";
   }
 
   // ---------- page ----------
@@ -177,7 +180,7 @@
   }
   // nom affiché → région ; les noms de cartes sans région du même nom mènent à l'une de leurs portes
   const byName = new Map([...places].map(([region, name]) => [name, region]));
-  for (const area of ORDER) if (!places.has(area)) byName.set(area, DOORS[doorIds.find(id => DOORS[id].a === area)].f);
+  for (const area of [...ORDER, ...DUNGEONS]) if (!places.has(area)) byName.set(area, DOORS[doorIds.find(id => onMap(id) === area)].f);
   for (const name of [...byName.keys()].sort((a, b) => a.localeCompare(b))) $("#mixplaces").appendChild(new Option(name, name));
   const nameOf = region => places.get(region) || region;
   function findPlace(text) {
@@ -187,7 +190,7 @@
       all.find(([n]) => t.split(/\s+/).every(w => n.toLowerCase().includes(w))) || null;
   }
 
-  const doorsOf = view => doorIds.filter(id => view === "inside" ? isInside(id) : view === "dungeon" ? isDungeon(id) : DOORS[id].a === view);
+  const doorsOf = view => doorIds.filter(id => view === "inside" ? isInside(id) : view === "dungeon" ? isDungeon(id) : onMap(id) === view);
   const onWay = id => !!path && path.some(s => s.door === id);
   function select(id) { sel = id; choosing = false; draw(); }
   // « Retour » : les endroits d'où l'on est parti (après avoir noté une porte, suivi un trajet…)
@@ -226,7 +229,7 @@
   // portes à marquer : celle à côté de laquelle on est, et celle de la destination
   let hereDoor = null, goalDoor = null;
   function square(id) {
-    const d = DOORS[id], to = S.links[id], m = MAPS[d.a], el = document.createElement("button");
+    const d = DOORS[id], to = S.links[id], m = MAPS[onMap(id)], el = document.createElement("button");
     el.type = "button";
     el.className = "mixsq" + (sel === id ? " sel" : "") + (onWay(id) ? " way" : "") + (to && note(DOORS[to].f) ? " noted" : "") +
       (id === goalDoor ? " goal" : "") + (id === hereDoor ? " here" : "");
@@ -389,23 +392,27 @@
   function draw() {
     path = goal ? route(goal.test) : null;
     // on ne marque une porte que si on sait laquelle : une région au complet n'en désigne aucune
-    hereDoor = S.at && DOORS[S.at]?.f === S.pos ? (DOORS[S.at].a ? S.at : locate(S.pos)) : S.pos && !MAPS[S.pos] ? locate(S.pos) : null;
-    goalDoor = goal?.at && !MAPS[goal.at] ? locate(goal.at) : null;
+    hereDoor = S.at && DOORS[S.at]?.f === S.pos ? (onMap(S.at) ? S.at : locate(S.pos)) : S.pos && !ORDER.includes(S.pos) ? locate(S.pos) : null;
+    goalDoor = goal?.at && !ORDER.includes(goal.at) ? locate(goal.at) : null;
     const count = view => {
       const list = view === "one" ? ONES.map(o => !!S.ones[o.id]) : doorsOf(view).map(id => !!S.links[id]);
       return `${list.filter(Boolean).length}/${list.length}`;
     };
     // les régions dans une liste (comme la carte des checks), les autres vues en boutons
-    const areas = document.createElement("select");
-    areas.append(new Option("Régions…", ""), ...ORDER.map(id => new Option(`${id} ${count(id)}`, id)));
-    areas.value = MAPS[S.view] ? S.view : "";
-    areas.className = MAPS[S.view] ? "active" : "";
-    areas.addEventListener("change", () => { if (areas.value) show(areas.value); });
+    const list = (title, names) => {
+      const el = document.createElement("select");
+      el.append(new Option(title, ""), ...names.map(id => new Option(`${id} ${count(id)}`, id)));
+      el.value = names.includes(S.view) ? S.view : "";
+      el.className = el.value ? "active" : "";
+      el.addEventListener("change", () => { if (el.value) show(el.value); });
+      return el;
+    };
+    const areas = list("Régions…", ORDER), dungeons = list("Donjons…", DUNGEONS);
     const last = history[history.length - 1];
     const undo = button(last ? `◀ Retour à ${VIEWS[last.view] || last.view}` : "◀ Retour", back);
     undo.id = "mixback";
     undo.disabled = !last;
-    $("#mixtabs").replaceChildren(undo, areas, ...Object.keys(VIEWS).map(view => {
+    $("#mixtabs").replaceChildren(undo, areas, dungeons, ...Object.keys(VIEWS).map(view => {
       const b = button(`${VIEWS[view]} ${count(view)}`, () => show(view));
       if (S.view === view) b.className = "active";
       return b;
@@ -425,9 +432,9 @@
     const from = here();
     goal = next; sel = null; choosing = false;
     path = route(goal.test);
-    const step = path?.find(s => s.door && DOORS[s.door].a);
+    const step = path?.find(s => s.door && onMap(s.door));
     const at = step?.door || (path?.length === 0 && S.pos && locate(S.pos)) || (goal.at && locate(goal.at));
-    if (at) S.view = DOORS[at].a;
+    if (at) S.view = onMap(at);
     if (S.view !== from.view) remember(from);
     keep(); draw();
   }
@@ -444,7 +451,7 @@
     if (hit) e.target.value = hit[0];
     sel = null; choosing = false;
     const at = S.pos && locate(S.pos);
-    if (at) S.view = DOORS[at].a;
+    if (at) S.view = onMap(at);
     keep();
     if (goal) go(goal); else draw();
   });
