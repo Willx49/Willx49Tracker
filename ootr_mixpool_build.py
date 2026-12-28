@@ -64,7 +64,7 @@ POS = {
     "Kokiri Forest": {"KF Midos House": (313, 318), "KF Sarias House": (462, 538), "KF House of Twins": (548, 508), "KF Know It All House": (197, 470),
                       "KF Kokiri Shop": (516, 345), "KF Links House": (378, 605), "KF Storms Grotto": (319, 224), "Lost Woods": (335, 175),
                       "LW Bridge From Forest": (118, 372), "Deku Tree Lobby": (1083, 210)},
-    "Lost Woods": {"LW Forest Exit>Kokiri Forest": (685, 640), "LW Bridge>Kokiri Forest": (330, 592), "LW Bridge>Hyrule Field": (85, 592),
+    "Lost Woods": {"LW Forest Exit>Kokiri Forest": (685, 640), "LW Bridge>Kokiri Forest": (220, 650), "LW Bridge>Hyrule Field": (220, 535),
                    "GC Woods Warp": (838, 345), "Zora River": (1122, 385), "SFM Entryway": (838, 35),
                    "LW Near Shortcuts Grotto": (862, 374), "Deku Theater": (706, 245), "LW Scrubs Grotto": (813, 66)},
     "Sacred Forest Meadow": {"LW Beyond Mido": (162, 700), "SFM Wolfos Grotto": (162, 624), "SFM Fairy Grotto": (440, 278),
