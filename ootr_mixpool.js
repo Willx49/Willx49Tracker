@@ -210,6 +210,23 @@
       all.find(([n]) => t.split(/\s+/).every(w => n.toLowerCase().includes(w))) || null;
   }
 
+  // départ, chant ou hibou choisi dans les menus : noté, on y va ; sinon on demande où l'on est sorti
+  function goOne(one) {
+    const from = here(), to = S.ones[one.id];
+    sel = one.id; choosing = false;
+    if (!to) return draw();
+    S.pos = DOORS[to].f; S.at = to; S.view = viewOf(to);
+    if (S.view !== from.view || S.pos !== from.pos) remember(from);
+    keep(); draw();
+  }
+  function oneMenu(title, kinds) {
+    const el = document.createElement("select"), list = ONES.filter(o => kinds.includes(o.k));
+    el.append(new Option(title, ""), ...list.map(o =>
+      new Option(`${ONE_NAMES[o.n] || o.n} → ${S.ones[o.id] ? shortArrival(S.ones[o.id]) : "?"}`, o.id)));
+    el.value = "";
+    el.addEventListener("change", () => { const one = list.find(o => o.id === el.value); if (one) goOne(one); });
+    return el;
+  }
   const doorsOf = view => doorIds.filter(id => !isRoom(id) && (view === "inside" ? isInside(id) : view === "dungeon" ? isDungeon(id) : onMap(id) === view));
   const onWay = id => !!path && path.some(s => s.door === id);
   function select(id) { sel = id; choosing = false; draw(); }
@@ -231,7 +248,7 @@
   function pick(id) {
     if (choosing && sel && id !== sel) {
       // on reviendra à la porte qu'on est en train de noter, pas à la carte où on a cliqué la sortie
-      const from = DOORS[sel] ? { view: viewOf(sel), pos: DOORS[sel].f, at: sel } : { ...here(), view: "one" };
+      const from = DOORS[sel] ? { view: viewOf(sel), pos: DOORS[sel].f, at: sel } : here();
       if (ONES.some(o => o.id === sel)) { S.ones[sel] = id; keep(); }
       else link(sel, id);
       S.pos = DOORS[id].f; S.at = id; choosing = false;   // on vient de passer la porte : on est de l'autre côté
@@ -456,7 +473,7 @@
       const b = button(`${VIEWS[view]} ${count(view)}`, () => show(view));
       if (S.view === view) b.className = "active";
       return b;
-    }));
+    }), oneMenu("Retour au départ…", ["spawn"]), oneMenu("Song warp…", ["warp", "owl"]));
     if (document.activeElement !== $("#mixpos")) $("#mixpos").value = S.pos ? nameOf(S.pos) : "";
     $("#mixnames").checked = S.names;
     $("#mixcount").textContent = `${Object.keys(S.links).length / 2} / ${doorIds.length / 2} passages notés`;

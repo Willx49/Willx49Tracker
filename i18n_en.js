@@ -1,5 +1,6 @@
 // WillxTracker : traductions français -> anglais (utilisé par i18n.js).
 window.WT_EN = {
+"Retour au départ…": "Back to spawn…",
 "Entrée par : ${x}": "Entered through: ${x}",
 "Warp bleu": "Blue warp",
 "Prendre le warp bleu": "Take the blue warp",
